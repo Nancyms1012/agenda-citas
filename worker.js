@@ -1,6 +1,8 @@
 // Worker de Agenda de Citas.
-// Los archivos de public/ se sirven solos como assets; este Worker solo atiende /api/*.
+// Los archivos de public/ se sirven solos como assets; este Worker atiende /api/* y los enlaces cortos.
 import { onRequest } from './functions/api/[[path]].js';
+
+const RE_ENLACE = /^\/([a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9]))\/?$/;
 
 export default {
   async fetch(request, env) {
@@ -9,6 +11,9 @@ export default {
       const path = url.pathname.slice(5).split('/').filter(Boolean);
       return onRequest({ request, env, params: { path } });
     }
+    // Enlace corto de cada cuenta: /laura -> página para pedir cita de Laura
+    const m = RE_ENLACE.exec(url.pathname);
+    if (m) return Response.redirect(`${url.origin}/s.html?u=${m[1]}`, 302);
     return new Response('No encontrado', { status: 404 });
   },
 };

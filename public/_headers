@@ -3,3 +3,6 @@
   Referrer-Policy: no-referrer
 /c.html
   X-Robots-Tag: noindex
+/admin.html
+  X-Robots-Tag: noindex
+  Cache-Control: no-store

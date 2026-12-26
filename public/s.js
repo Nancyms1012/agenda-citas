@@ -5,6 +5,7 @@ const $ = (s) => document.querySelector(s);
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 let P = null; // datos públicos
+const ENLACE = (new URLSearchParams(location.search).get('u') || '').toLowerCase();
 let numOpciones = 1;
 let fotos = [];      // dataURL JPEG ya reducidas
 let coords = null;   // { lat, lng } del GPS
@@ -22,7 +23,8 @@ function error(msg) {
 
 async function cargar() {
   try {
-    const r = await fetch('/api/publico', { cache: 'no-store' });
+    if (!/^[a-z0-9-]{3,30}$/.test(ENLACE)) return error('Este enlace está incompleto. Pedile el enlace correcto a quien te atiende.');
+    const r = await fetch('/api/publico/' + ENLACE, { cache: 'no-store' });
     const j = await r.json();
     if (!r.ok) return error(j.error || 'No se pudo cargar la página.');
     P = j;
@@ -125,7 +127,7 @@ $('#form').addEventListener('submit', async (e) => {
   if (incompletas && !confirm('Una de las opciones tiene fecha pero no hora y no se va a enviar. ¿Seguir?')) return;
   $('#enviar').disabled = true; $('#enviar').textContent = 'Enviando…';
   try {
-    const r = await fetch('/api/solicitud', {
+    const r = await fetch('/api/solicitud/' + ENLACE, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         nombre, telefono, servicioId: $('#s-servicio').value, opciones,

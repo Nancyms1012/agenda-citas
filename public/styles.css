@@ -33,7 +33,7 @@ section.vista.activa{display:block}
 
 /* Formularios */
 label{display:block;font-size:.85rem;font-weight:600;margin:.7rem 0 .2rem;color:var(--gris)}
-input[type=text],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=password],select,textarea{width:100%;padding:.6rem .7rem;border:1px solid var(--borde);border-radius:10px;background:#fff;font-size:16px}
+input[type=text],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=password],input[type=email],select,textarea{width:100%;padding:.6rem .7rem;border:1px solid var(--borde);border-radius:10px;background:#fff;font-size:16px}
 textarea{min-height:80px;resize:vertical}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .aviso{font-size:.85rem;color:var(--amarillo);margin:.3rem 0}
@@ -179,9 +179,22 @@ input[type=color]{width:56px;height:38px;border:1px solid var(--borde);border-ra
 .hor-fila input[type=time]{min-width:0;padding:.5rem .4rem}
 
 /* Los campos siempre en blanco con letra oscura, para que se lean con cualquier tema */
-input[type=text],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=password],input[type=url],select,textarea{color:#2b2430;background:#fff}
+input[type=text],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=password],input[type=url],input[type=email],select,textarea{color:#2b2430;background:#fff}
 /* Vista previa del tema en Ajustes */
 #prev-pagina{border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden;background:var(--fondo);color:var(--texto);margin:.6rem 0}
 #prev-pagina .tarjeta{margin:.7rem}
 .colores{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .8rem}
 .colores label{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
+
+/* Entrada y cuenta */
+form.auth input{margin-top:.5rem}
+form.auth .btn{width:100%;margin-top:.6rem}
+.links{font-size:.9rem;margin-top:.8rem}
+.links a{color:var(--rosa-osc);font-weight:600}
+label.izq{text-align:left}
+.enlace-fila{display:flex;align-items:center;border:1px solid var(--borde);border-radius:10px;background:#fff;overflow:hidden}
+.enlace-fila .enlace-base{padding:0 .1rem 0 .6rem;color:#6b6475;font-size:.85rem;white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis}
+.enlace-fila input[type=text]{border:0;margin:0;padding-left:.1rem;min-width:0}
+.enlace-fila{flex-wrap:wrap}
+.enlace-fila .enlace-base{width:100%;max-width:100%;padding:.4rem .7rem 0;font-size:.78rem;overflow-wrap:anywhere;white-space:normal}
+.enlace-fila .enlace-base::after{content:"…"}

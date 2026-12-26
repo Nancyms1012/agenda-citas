@@ -11,7 +11,9 @@ const PLANTILLA_VIEJA = 'Hola {nombre} 💅 Te confirmo tu cita de {servicio} el
 
 let S = { rev: 0, config: null, citas: [], fotos: {}, ubic: {}, sol: [] };
 let solPendiente = null; // solicitud que se está convirtiendo en cita
-let clave = localStorage.getItem('agenda_clave') || '';
+let sesion = localStorage.getItem('agenda_sesion') || '';
+let cuenta = null; // { email, enlace, negocio }
+localStorage.removeItem('agenda_clave'); // la clave única de antes ya no se usa
 let vistas = JSON.parse(localStorage.getItem('agenda_vistas') || '{}');
 let mes = new Date(); mes.setDate(1);
 let diaSel = iso(new Date());
@@ -90,12 +92,12 @@ function normalizarConfig() {
 async function api(path, { method = 'GET', body } = {}) {
   const r = await fetch(path, {
     method,
-    headers: Object.assign({ 'x-clave': clave }, body ? { 'content-type': 'application/json' } : {}),
+    headers: Object.assign(sesion ? { authorization: 'Bearer ' + sesion } : {}, body ? { 'content-type': 'application/json' } : {}),
     body: body ? JSON.stringify(body) : undefined,
   });
   let j = {};
   try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
-  if (r.status === 401) mostrarLogin('Clave incorrecta.');
+  if (r.status === 401 && !path.startsWith('/api/auth/')) { sesion = ''; localStorage.removeItem('agenda_sesion'); mostrarLogin(j.error || 'Entrá de nuevo.'); }
   if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.status = r.status; throw e; }
   return j;
 }
@@ -116,32 +118,97 @@ async function guardar() {
   }
 }
 
-/* ---------- login ---------- */
+/* ---------- entrada y cuenta ---------- */
+function urlBase() { return location.origin + '/'; }
+function mostrarForm(id) {
+  document.querySelectorAll('form.auth').forEach((f) => { f.classList.toggle('oculto', f.id !== id); f.querySelector('.error').textContent = ''; });
+}
 function mostrarLogin(msg) {
   $('#app').classList.add('oculto');
   $('#login').classList.remove('oculto');
-  $('#login-error').textContent = msg || '';
+  document.querySelectorAll('.enlace-base').forEach((e) => { e.textContent = urlBase().replace(/^https?:\/\//, ''); });
+  const reset = new URLSearchParams(location.search).get('reset');
+  mostrarForm(reset ? 'f-reset' : 'f-entrar');
+  if (msg) $('#f-entrar .error').textContent = msg;
 }
-$('#form-login').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  clave = $('#clave').value.trim();
-  $('#login-error').textContent = '';
+document.querySelectorAll('form.auth a[data-ir]').forEach((x) => x.addEventListener('click', (e) => { e.preventDefault(); mostrarForm(x.dataset.ir); }));
+function slugDe(t) {
+  return String(t || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+}
+$('#r-negocio').addEventListener('input', () => { if (!$('#r-enlace').dataset.tocado) $('#r-enlace').value = slugDe($('#r-negocio').value); });
+$('#r-enlace').addEventListener('input', () => { $('#r-enlace').dataset.tocado = '1'; });
+$('#r-enlace').addEventListener('change', () => { $('#r-enlace').value = slugDe($('#r-enlace').value); });
+
+async function entrarCon(form, ruta, body) {
+  const err = form.querySelector('.error'), btn = form.querySelector('button[type=submit]');
+  err.textContent = ''; btn.disabled = true;
   try {
-    await cargar();
-    localStorage.setItem('agenda_clave', clave);
-  } catch (err) {
-    if (err.status !== 401) $('#login-error').textContent = err.message;
-  }
+    const j = await api(ruta, { method: 'POST', body });
+    if (j.sesion) {
+      sesion = j.sesion; localStorage.setItem('agenda_sesion', sesion);
+      if (location.search) history.replaceState(null, '', location.pathname);
+      await cargar();
+    }
+    return j;
+  } catch (e) { err.textContent = e.message; return null; }
+  finally { btn.disabled = false; }
+}
+$('#f-entrar').addEventListener('submit', (e) => {
+  e.preventDefault();
+  entrarCon(e.target, '/api/auth/login', { email: $('#e-email').value, clave: $('#e-clave').value });
 });
-$('#salir').addEventListener('click', () => {
-  localStorage.removeItem('agenda_clave'); clave = ''; location.reload();
+$('#f-crear').addEventListener('submit', (e) => {
+  e.preventDefault();
+  $('#r-enlace').value = slugDe($('#r-enlace').value);
+  entrarCon(e.target, '/api/auth/registro', {
+    codigo: $('#r-codigo').value, negocio: $('#r-negocio').value, enlace: $('#r-enlace').value,
+    email: $('#r-email').value, clave: $('#r-clave').value,
+  });
+});
+$('#f-olvido').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const j = await entrarCon(e.target, '/api/auth/olvido', { email: $('#o-email').value });
+  if (!j) return;
+  const msg = e.target.querySelector('.error');
+  msg.textContent = j.sinCorreo
+    ? 'Todavía no está activado el envío de correos. Pedile a la administradora un enlace para cambiar tu contraseña.'
+    : 'Si ese correo tiene cuenta, te llegó un enlace (revisá también la carpeta de spam). Vence en 1 hora.';
+});
+$('#f-reset').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if ($('#n-clave').value !== $('#n-clave2').value) { e.target.querySelector('.error').textContent = 'Las dos contraseñas no son iguales.'; return; }
+  entrarCon(e.target, '/api/auth/restablecer', { token: new URLSearchParams(location.search).get('reset'), clave: $('#n-clave').value });
+});
+$('#salir').addEventListener('click', async () => {
+  try { await api('/api/auth/salir', { method: 'POST' }); } catch (e) { /* igual se sale */ }
+  localStorage.removeItem('agenda_sesion'); sesion = ''; location.reload();
+});
+function pintarCuenta() {
+  if (!cuenta) return;
+  $('#cu-email').textContent = cuenta.email;
+  $('#cu-enlace').value = cuenta.enlace;
+  document.querySelectorAll('.enlace-base').forEach((e) => { e.textContent = urlBase().replace(/^https?:\/\//, ''); });
+}
+$('#cu-enlace-guardar').addEventListener('click', async () => {
+  const v = slugDe($('#cu-enlace').value);
+  if (v === cuenta.enlace) return;
+  if (!confirm(`Tu enlace va a ser ${urlBase()}${v}\nEl anterior deja de funcionar. ¿Seguir?`)) { pintarCuenta(); return; }
+  try { cuenta.enlace = (await api('/api/cuenta/enlace', { method: 'PUT', body: { enlace: v } })).enlace; pintarCuenta(); pintarSolicitudes(); toast('Enlace guardado'); }
+  catch (e) { toast(e.message, true); pintarCuenta(); }
+});
+$('#cu-clave-guardar').addEventListener('click', async () => {
+  try {
+    await api('/api/cuenta/clave', { method: 'POST', body: { actual: $('#cu-actual').value, nueva: $('#cu-nueva').value } });
+    $('#cu-actual').value = ''; $('#cu-nueva').value = ''; toast('Contraseña cambiada');
+  } catch (e) { toast(e.message, true); }
 });
 
 async function cargar() {
   const j = await api('/api/data');
   S.rev = j.rev || 0; S.fotos = j.fotos || {}; S.ubic = j.ubicaciones || {}; S.sol = j.solicitudes || [];
   S.citas = j.citas || [];
-  S.config = j.vacio ? configDefecto() : j.config;
+  cuenta = j.cuenta || null;
+  S.config = j.vacio ? Object.assign(configDefecto(), cuenta ? { negocio: cuenta.negocio } : {}) : j.config;
   normalizarConfig();
   $('#login').classList.add('oculto');
   $('#app').classList.remove('oculto');
@@ -158,7 +225,7 @@ document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('
 function pintarTodo() {
   document.title = S.config.negocio;
   $('#titulo-negocio').textContent = S.config.negocio;
-  pintarVista(); pintarServicios(); pintarAjustes(); pintarSolicitudes();
+  pintarVista(); pintarServicios(); pintarAjustes(); pintarSolicitudes(); pintarCuenta();
 }
 
 /* ---------- calendario ---------- */
@@ -566,7 +633,7 @@ $('#cal-regenerar').addEventListener('click', async () => {
 });
 
 /* ---------- solicitudes (enlace para pedir cita) ---------- */
-function enlacePublico() { return location.origin + location.pathname.replace(/[^/]*$/, '') + 's.html'; }
+function enlacePublico() { return urlBase() + (cuenta ? cuenta.enlace : ''); }
 function durServicio(id) { const s = S.config.servicios.find((x) => x.id === id); return s ? +s.duracion : 60; }
 function choqueCon(fecha, hora, dur) {
   const ini = aMin(hora), fin = ini + dur;
@@ -624,7 +691,7 @@ function agendarSolicitud(s, i) {
 }
 async function convertirSolicitud(id, c) {
   try {
-    const r = await api(`/api/solicitudes/${encodeURIComponent(id)}/convertir`, { method: 'POST', body: { token: c.token } });
+    const r = await api(`/api/solicitudes/${encodeURIComponent(id)}/convertir`, { method: 'POST', body: { token: c.token, fecha: c.fecha } });
     if (r.fotos) S.fotos[c.token] = (S.fotos[c.token] || 0) + r.fotos; // quedan marcadas como nuevas
     if (r.ubicacion) S.ubic[c.token] = r.ubicacion;
     S.sol = S.sol.filter((x) => x.id !== id);
@@ -743,7 +810,7 @@ $('#archivo-import').addEventListener('change', async (e) => {
 
 /* ---------- inicio ---------- */
 (async function init() {
-  if (!clave) { mostrarLogin(); return; }
+  if (!sesion || new URLSearchParams(location.search).get('reset')) { mostrarLogin(); return; }
   try { await cargar(); }
   catch (e) { if (e.status !== 401) { mostrarLogin(e.message); } }
 })();

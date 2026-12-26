@@ -14,19 +14,51 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Agenda de Citas</title>
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
 
-<!-- Login -->
+<!-- Entrada: entrar, crear cuenta, olvidé mi contraseña, contraseña nueva -->
 <div id="login" class="centro oculto">
   <div class="tarjeta">
     <h1>Agenda de Citas</h1>
-    <p class="nota">Ingresá tu clave para ver la agenda.</p>
-    <form id="form-login">
-      <input type="password" id="clave" placeholder="Clave" autocomplete="current-password" required>
-      <p id="login-error" class="error"></p>
+
+    <form id="f-entrar" class="auth">
+      <p class="nota">Entrá con tu correo y contraseña.</p>
+      <input type="email" id="e-email" placeholder="Correo" autocomplete="username" required>
+      <input type="password" id="e-clave" placeholder="Contraseña" autocomplete="current-password" required>
+      <p class="error"></p>
       <button class="btn" type="submit">Entrar</button>
+      <p class="links"><a href="#" data-ir="f-crear">Crear cuenta</a> · <a href="#" data-ir="f-olvido">¿Olvidaste tu contraseña?</a></p>
+    </form>
+
+    <form id="f-crear" class="auth oculto">
+      <p class="nota">Necesitás un código de invitación.</p>
+      <input type="text" id="r-codigo" placeholder="Código de invitación" autocapitalize="characters" autocomplete="off" maxlength="12" required>
+      <input type="text" id="r-negocio" placeholder="Nombre de tu negocio" maxlength="60" required>
+      <label for="r-enlace" class="izq">Tu enlace para las clientas</label>
+      <div class="enlace-fila"><span class="enlace-base"></span><input type="text" id="r-enlace" placeholder="tu-nombre" autocapitalize="off" maxlength="30" required></div>
+      <input type="email" id="r-email" placeholder="Correo" autocomplete="username" required>
+      <input type="password" id="r-clave" placeholder="Contraseña (mínimo 8)" autocomplete="new-password" minlength="8" required>
+      <p class="error"></p>
+      <button class="btn" type="submit">Crear cuenta</button>
+      <p class="links"><a href="#" data-ir="f-entrar">Ya tengo cuenta</a></p>
+    </form>
+
+    <form id="f-olvido" class="auth oculto">
+      <p class="nota">Te mandamos un enlace a tu correo para elegir una contraseña nueva.</p>
+      <input type="email" id="o-email" placeholder="Correo" autocomplete="username" required>
+      <p class="error"></p>
+      <button class="btn" type="submit">Enviar enlace</button>
+      <p class="links"><a href="#" data-ir="f-entrar">Volver</a></p>
+    </form>
+
+    <form id="f-reset" class="auth oculto">
+      <p class="nota">Elegí tu contraseña nueva.</p>
+      <input type="password" id="n-clave" placeholder="Contraseña nueva (mínimo 8)" autocomplete="new-password" minlength="8" required>
+      <input type="password" id="n-clave2" placeholder="Repetila" autocomplete="new-password" minlength="8" required>
+      <p class="error"></p>
+      <button class="btn" type="submit">Guardar y entrar</button>
     </form>
   </div>
 </div>
@@ -216,7 +248,18 @@
         </div>
       </div>
       <div class="tarjeta">
-        <button class="btn rojo chico" id="salir">Cerrar sesión</button>
+        <h2>Tu cuenta</h2>
+        <p class="nota">Correo: <strong id="cu-email"></strong></p>
+        <label for="cu-enlace">Tu enlace para las clientas</label>
+        <div class="enlace-fila"><span class="enlace-base"></span><input type="text" id="cu-enlace" autocapitalize="off" maxlength="30"></div>
+        <button class="btn sec chico" id="cu-enlace-guardar" style="margin-top:.4rem">Guardar enlace</button>
+        <p class="nota">Si lo cambiás, el enlace anterior deja de funcionar.</p>
+        <details class="ayuda"><summary>Cambiar contraseña</summary>
+          <input type="password" id="cu-actual" placeholder="Contraseña actual" autocomplete="current-password" style="margin-top:.4rem">
+          <input type="password" id="cu-nueva" placeholder="Contraseña nueva (mínimo 8)" autocomplete="new-password" style="margin-top:.4rem">
+          <button class="btn sec chico" id="cu-clave-guardar" style="margin-top:.4rem">Cambiar contraseña</button>
+        </details>
+        <button class="btn rojo chico" id="salir" style="margin-top:.8rem">Cerrar sesión</button>
       </div>
     </section>
   </main>
@@ -281,6 +324,6 @@
 </dialog>
 
 <script src="banner.js?v=4"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

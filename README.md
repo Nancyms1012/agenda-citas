@@ -1,10 +1,12 @@
 # Agenda de Citas
 
-App para agendar citas de una manicurista (o cualquier persona que brinde servicios). Interfaz en español.
+App para agendar citas de personas que brindan servicios (uñas, pestañas, pelo, etc.). Varias profesionales, **cada una con su cuenta y sus datos separados**. Las cuentas se crean con un **código de invitación** que da la administradora en `/admin.html`. Interfaz en español.
+
+Detalle técnico en `HANDOFF.md`; costos en `COSTOS.md`.
 
 ## Qué hace
 
-**Panel de la prestadora** (`/`, protegido con clave)
+**Panel de cada profesional** (`/`, con correo y contraseña)
 - Calendario mensual con el número de citas por día, días sin atención en gris y marca 📷 cuando una clienta subió fotos nuevas.
 - Citas: nombre, teléfono, domicilio (opcional, con enlace a Google Maps), servicio, fecha, hora, duración, precio, notas y estado (pendiente, realizada, cancelada). Avisa si dos citas se traslapan o si caen fuera del horario.
 - Servicios editables (nombre, precio en ₡, minutos).
@@ -14,7 +16,7 @@ App para agendar citas de una manicurista (o cualquier persona que brinde servic
 - Check "A domicilio": muestra el campo de dirección y habilita en el enlace de la clienta la sección para enviar su ubicación.
 - Sincronizar calendario (Ajustes): enlace de suscripción secreto `/api/feed/<token>.ics` para iPhone, Google Calendar u Outlook. Se regenera desde Ajustes si se filtra. Incluye citas desde 60 días atrás, sin canceladas.
 
-**Página para pedir cita** (`/s.html`, pública)
+**Página para pedir cita** (`/<enlace>` de cada profesional, pública)
 - Banner personalizable (nombre de quien atiende, descripción, teléfono, Instagram, zona, color y foto).
 - La clienta propone hasta 3 fechas y horas; solo ve horas libres. La solicitud aparece en la pestaña Solicitudes, donde se agenda con un toque.
 - También puede mandar fotos de referencia (máx 5) y, si es a domicilio, dirección y ubicación (GPS, Waze o Maps). Al agendar, todo pasa a la cita.

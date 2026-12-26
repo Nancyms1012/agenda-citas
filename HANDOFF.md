@@ -1,102 +1,106 @@
 # HANDOFF · Agenda de Citas
 
-Leer este archivo y `.kiro/steering/agenda-citas.md` antes de tocar el código. Última actualización: 26 dic 2026 (fotos y ubicación en la solicitud, tema de colores, web app, textos genéricos).
+Leer este archivo y `.kiro/steering/agenda-citas.md` antes de tocar el código. Última actualización: 26 dic 2026 (**varias cuentas** con código de invitación, administración, migración, fotos que vencen a los 30 días). Costos en `COSTOS.md`.
 
 ## 1. Qué es
 
-App para agendar citas de una manicurista (genérica: sirve para cualquier persona que dé servicios). La usa **solo la prestadora** en un panel con clave. Hay un **enlace general para pedir cita** (`s.html`) donde la clienta propone hasta 3 fechas y horas; la prestadora lo convierte en cita desde la pestaña Solicitudes. Cada cita genera un **enlace único para la clienta**, que se manda por WhatsApp, donde la clienta ve su cita, sube fotos de diseños, envía su ubicación (si es a domicilio) y agrega la cita a su calendario.
+App genérica para agendar citas de quien brinda servicios (uñas, pestañas, pelo, etc.). **Varias profesionales, cada una con su propia cuenta y sus datos separados**. Cada cuenta tiene: panel con calendario (Día/Semana/Mes), solicitudes, servicios, horario, banner y colores, calendario sincronizado, y un **enlace propio** (`https://<dominio>/<enlace>`) donde sus clientas proponen hasta 3 fechas, mandan fotos y su ubicación. Cada cita genera un **enlace único para la clienta** (`c.html?t=<token>`).
 
-- Repo: `Nancyms1012/agenda-citas`, rama `main`, push directo.
-- Hosting: **Cloudflare Worker con static assets** (NO Pages), proyecto `agenda-citas`, conectado a GitHub: cada push a `main` corre `npx wrangler deploy` solo.
-- URL: la de `workers.dev` del proyecto (o dominio propio si Nancy lo agrega; pendiente confirmar cuál usa).
-- UI en español con voseo, moneda ₡ (es-CR), horas de calendario en zona America/Costa_Rica (UTC-6 fijo).
+- Repo: `Nancyms1012/agenda-citas`, rama `main`, push directo = deploy.
+- Hosting: **Cloudflare Worker con static assets** (NO Pages), proyecto `agenda-citas`, conectado a GitHub (cada push corre `npx wrangler deploy`).
+- UI en español con voseo, ₡ (es-CR), zona America/Costa_Rica (UTC-6 fijo).
 
 ## 2. Archivos
 
 ```
-wrangler.toml              Worker + [assets] ./public + binding KV AGENDA_KV + keep_vars = true
-worker.js                  entrada: /api/* -> functions/api/[[path]].js ; lo demás lo sirven los assets
-functions/api/[[path]].js  toda la API (se llama onRequest({request, env, params:{path}}))
-public/index.html, app.js  panel de la prestadora
-public/c.html, c.js        página de la clienta (c.html?t=<token>)
-public/s.html, s.js        página pública para pedir cita (hasta 3 opciones)
-public/banner.js           banner y tema de colores (c.html, s.html y vista previa en Ajustes)
-public/manifest.webmanifest, public/icons/   web app instalable (ícono de calendario genérico)
-public/styles.css          estilos compartidos (rosa #d6336c)
-public/_headers            nosniff, no-referrer, noindex en c.html
-README.md                  descripción y despliegue
+wrangler.toml              Worker + [assets] ./public + KV AGENDA_KV + keep_vars = true
+worker.js                  /api/* -> API ; /<enlace> -> 302 a /s.html?u=<enlace>
+functions/api/[[path]].js  toda la API (módulo; Pages Functions NO se usa)
+public/index.html, app.js  panel de cada profesional (entrar / crear cuenta / olvidé / contraseña nueva)
+public/admin.html, admin.js  administración (clave CLAVE_EDICION): invitaciones, cuentas, migración
+public/s.html, s.js        página pública para pedir cita (s.html?u=<enlace>)
+public/c.html, c.js        página de la clienta para una cita (c.html?t=<token>)
+public/banner.js           banner y tema de colores (c, s y vista previa en Ajustes)
+public/manifest.webmanifest, public/icons/   web app instalable
+public/styles.css, public/_headers
+pruebas/cuentas.mjs        70 pruebas de la API con KV simulado (ver pruebas/README.md)
+COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=12`, `app.js?v=12`, `c.js?v=7`, `s.js?v=3`, `banner.js?v=4`. **Subirlas en cada cambio** de esos archivos.
+Versiones de caché actuales: `styles.css?v=14`, `app.js?v=13`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=4`, `admin.js?v=1`. **Subirlas en cada cambio**.
 
-## 3. Configuración de Cloudflare (ya hecha)
+## 3. Configuración de Cloudflare
 
-- KV namespace `AGENDA_KV`, ID `0c7aa316b62047a49b9be074bf286271` (declarado en `wrangler.toml`; un binding hecho a mano en el panel se borra al desplegar).
-- Secreto `CLAVE_EDICION` (tipo **Secret**, en Settings > Variables and Secrets). Es la clave del panel. `keep_vars = true` evita que el deploy borre variables del panel (ya pasó una vez cuando se guardó como Text).
-- La API recorta espacios de la clave (de ambos lados) porque pegarla en Cloudflare a veces agrega un salto de línea.
+- KV `AGENDA_KV`, ID `0c7aa316b62047a49b9be074bf286271` (en `wrangler.toml`).
+- Secreto `CLAVE_EDICION` (tipo Secret): ahora es la **clave de administradora** (entra a `/admin.html`). Ya no es la clave del panel.
+- Opcional: secreto `RESEND_API_KEY` para mandar el correo de "¿Olvidaste tu contraseña?" (remitente por defecto `Agenda de Citas <noreply@raceclubhub.com>`, dominio ya verificado en Resend; se cambia con la variable `CORREO_REMITENTE`). Sin él, la administradora genera el enlace desde `/admin.html`.
+- `keep_vars = true` evita que el deploy borre variables del panel.
 
 ## 4. Datos en KV
 
+Índices globales:
+
 | Clave | Contenido |
 |---|---|
-| `agenda` | `{ rev, config, citas[] }`. `rev` se incrementa en cada PUT; si el cliente manda un rev viejo -> 409 ("los datos cambiaron en otro dispositivo, recargá"). |
-| `foto:<token>:<id>` | `{ data: dataURL JPEG, nota, ts }`, una por foto. Máx 8 por cita, ~650 KB c/u. |
-| `ubic:<token>` | `{ lat?, lng?, link?, referencias, ts }` enviada por la clienta. |
-| `caltoken` | 32 hex, secreto del feed de calendario de la prestadora. |
-| `sol:<ts>-<rand>` | Solicitud de cita: `{ id, ts, nombre, telefono, servicioId, servicio, opciones:[{fecha,hora}] (1-3), aDomicilio, domicilio, notas, ubicacion }`. Se borra al agendarla o descartarla. Tope 60 pendientes. |
-| `fsol:<solId>:<id>` | Fotos enviadas con la solicitud (máx 5). Al agendar se mueven a `foto:<token>:<id>` y la ubicación a `ubic:<token>`. |
+| `user:<uid>` | `{ uid (16 hex), email, slug, negocio, salt, hash (PBKDF2-SHA256 100.000 iteraciones), estado: activo/suspendido/borrando, creado, invitacion }` |
+| `email:<correo>` / `slug:<enlace>` | → uid |
+| `ses:<48 hex>` | `{ uid }`, vence a los 60 días |
+| `inv:<código>` | `{ nota, creado }`; se borra al usarse (un solo uso). Códigos de 8 letras/números sin 0/O/1/I |
+| `tok:<token cita>` | → uid (se crea/borra en `PUT /api/data`; nadie puede reclamar el token de otra cuenta) |
+| `cal:<token calendario>` | → uid |
+| `reset:<48 hex>` | → uid, vence en 1 hora, un solo uso |
+| `intentos:<x>` | contador de fallos (10 en 15 min bloquea): `e:<correo>` login, `o:<correo>` correos de recuperación, `inv` códigos, `admin` |
+| `migrado` / `mig` / `respaldo:agenda-antes-de-cuentas` | estado de la migración de la agenda única de antes |
 
-`config`: `negocio`, `intervalo` (15/30/60), `horario` {0..6: {abierto, desde, hasta}} (0 = domingo), `servicios[]` {id, nombre, precio, duracion}, `plantilla` (WhatsApp, variables {nombre} {servicio} {fecha} {hora} {enlace}), `solicitudesActivas` (bool, por defecto true), `perfil` {titulo, subtitulo, telefono, instagram (sin @), zona, color (#hex), foto (dataURL JPEG ≤400 px), colorTexto (letras del banner), fondo (página), tarjeta (recuadros), letras (página), acento (botones; si falta = color)}. `perfilPublico()` en la API sanea todo y pone valores por defecto.
+Datos de cada cuenta bajo `u:<uid>:`:
 
-`cita`: `id, token (24 hex), nombre, telefono, servicioId, servicio, fecha (AAAA-MM-DD), hora (HH:MM), duracion, precio, estado (pendiente|realizada|cancelada), notas, aDomicilio (bool), domicilio`.
+| Clave | Contenido |
+|---|---|
+| `agenda` | `{ rev, config, citas[] }`. `rev` evita sobrescrituras entre dispositivos (409). |
+| `foto:<token>:<id>` | foto de la cita. **Vence (expiración KV) 30 días después de la fecha de la cita**; si la cita cambia de fecha se recalcula. |
+| `fsol:<solId>:<id>` | foto de una solicitud; vence 30 días después de recibida; al agendar pasa a `foto:` con el vencimiento de la cita. |
+| `ubic:<token>` / `sol:<id>` / `caltoken` | ubicación de la clienta / solicitud pendiente / token del calendario |
 
-En el navegador (localStorage): `agenda_clave`, `agenda_vista` (dia|semana|mes), `agenda_vistas` (fotos ya vistas por token, para el aviso 📷 "nuevas").
+`config` y `cita`: igual que antes (ver código: `perfil` con banner y colores, `solicitudesActivas`, servicios, horario, plantilla; cita con token, nombre, telefono, servicio, fecha, hora, duracion, precio, estado, notas, aDomicilio, domicilio).
 
 ## 5. API
 
-Pública (el token de la cita es la llave):
-- `GET /api/cita/:token` -> negocio, primer nombre, servicio, fecha, hora, duracion, estado, aDomicilio, fotos (conteo), max, ubicacion. **No** devuelve teléfono, domicilio ni precio.
-- `POST /api/cita/:token/fotos` `{fotos:[dataURL jpeg], nota}`.
-- `POST /api/cita/:token/ubicacion` `{lat,lng}` o `{link}` + `referencias`. Solo acepta https de waze.com, ul.waze.com, maps.app.goo.gl, goo.gl, google.*/maps, maps.google.*, maps.apple.com.
-- `GET /api/cita/:token/ics` -> evento .ics (recordatorio 60 min). El GET de la cita también trae `perfil` (banner).
-- `GET /api/publico` -> perfil saneado, `activas`, servicios (id, nombre, duración; sin precio), horario, intervalo, `ocupados` [{fecha,hora,duracion}] de hoy a +120 días (sin nombres), `hoy`, `hasta`, `maxOpciones`.
-- `POST /api/solicitud` -> valida nombre (≥2), teléfono (≥8 dígitos), 1-3 opciones (se cortan a 3 y se quitan repetidas) entre hoy y +120 días (hora CR, UTC-6). Campo trampa `sitio`: si viene lleno responde ok sin guardar. 403 si están desactivadas, 429 si hay 60 pendientes. Acepta `fotos` (máx 5 JPEG) y, si es a domicilio, `ubicacion` (misma validación que la de la cita).
-- `GET /api/feed/:caltoken.ics` -> calendario de suscripción de la prestadora (citas desde 60 días atrás, sin canceladas, con teléfono, precio, domicilio, ubicación, señas y notas; alarma 30 min).
+Cuenta sin sesión: `POST /api/auth/registro {codigo, email, clave, negocio, enlace}`, `login {email, clave}`, `olvido {email}` (misma respuesta exista o no; `sinCorreo:true` si falta Resend), `restablecer {token, clave}`. Devuelven `{ sesion, cuenta }`.
 
-Privada (header `x-clave`):
-- `GET/PUT /api/data` (el GET incluye `solicitudes`), `GET /api/solicitudes` (incluye conteo `fotos`), `GET /api/solicitudes/:id/fotos`, `DELETE /api/solicitudes/:id` (borra también sus fotos), `POST /api/solicitudes/:id/convertir {token}` (mueve fotos y ubicación a la cita y borra la solicitud), `GET /api/fotos/:token`, `DELETE /api/fotos/:token[/:id]`, `DELETE /api/ubicacion/:token`, `GET /api/calendario` (crea el token si no existe), `POST /api/calendario/regenerar`.
+Con sesión (`Authorization: Bearer <sesion>`): `POST /api/auth/salir`, `GET /api/cuenta`, `PUT /api/cuenta/enlace`, `POST /api/cuenta/clave {actual, nueva}`, `GET|PUT /api/data` (el GET trae `cuenta`, fotos, ubicaciones, solicitudes), fotos, solicitudes (+ `convertir {token, fecha}`), ubicación, calendario. Una cuenta suspendida pierde la sesión.
 
-## 6. Funciones hechas
+Público: `GET /api/cita/:token` (+ `/fotos`, `/ubicacion`, `/ics`), `GET /api/publico/:enlace`, `POST /api/solicitud/:enlace`, `GET /api/feed/:caltoken.ics`. Lo de cuentas suspendidas responde 404.
 
-- Login con clave. Pestañas Calendario / Solicitudes (con número de pendientes) / Servicios / Ajustes.
-- **Solicitudes**: enlace para pedir citas (copiar / ver), botón Actualizar, una tarjeta por solicitud con sus opciones (marca "ocupado: <clienta>" o "día cerrado"), **Agendar** por opción (abre el formulario lleno con nombre, teléfono, servicio, fecha, hora, domicilio y notas; al guardar se borra la solicitud y sale el diálogo de WhatsApp), WhatsApp y Descartar.
-- **Página para pedir cita** (`s.html`): banner, nombre, WhatsApp, servicio (+ "Otro / no sé"), fotos de referencia (máx 5, se reducen en el celular), a domicilio con dirección + ubicación (GPS o enlace de Waze/Maps) + señas, hasta 3 opciones (fecha + hora; solo muestra horas libres según horario, intervalo, duración del servicio y citas ya agendadas; hoy solo horas futuras; avisa días cerrados), a domicilio con dirección, comentario. Al enviar muestra el resumen. Si las solicitudes están desactivadas muestra un aviso con los datos de contacto del banner.
-- **Tema de colores** (Ajustes > Página pública y banner > Colores): fondo y letras del banner, fondo de la página, fondo de los recuadros, letras y botones, con vista previa y "Restablecer colores". Los tonos claros/oscuros de botones secundarios, bordes y textos grises se calculan solos (banner.js `aplicarTema`). Los campos de texto siempre quedan blancos con letra oscura. El tema solo aplica a las páginas públicas, no al panel.
-- **Web app**: `manifest.webmanifest` + etiquetas apple (`apple-mobile-web-app-capable`, ícono 180 px) en `index.html`. En iPhone: Safari > Compartir > Agregar a pantalla de inicio. No hay service worker (no funciona sin internet, a propósito para no servir versiones viejas). En iPhone la app instalada tiene su propio almacenamiento: pide la clave otra vez.
-- **Textos genéricos**: sin íconos de uñas ni "manicurista"; plantilla de WhatsApp nueva (la vieja con 💅 se reemplaza sola al cargar). Los servicios de ejemplo de una instalación nueva siguen siendo de manicure.
-- **Banner** (Ajustes > Página pública y banner): nombre de quien atiende, descripción, teléfono (abre WhatsApp), Instagram (acepta @usuario o el enlace pegado), zona, color (también se usa en los botones de las páginas públicas), foto/logo (se reduce a 400 px en el navegador), vista previa en vivo, casilla para activar/desactivar solicitudes.
-- Calendario con selector **Día | Semana | Mes** (recuerda la última). En Mes y Semana, tocar un día abre una **página temporal** encima (✕ Cerrar, Esc, + Nueva cita, flechas día anterior/siguiente). Día desde el selector = vista normal sin Cerrar.
-- Mes: conteo de citas por día, días cerrados en gris, 📷 si hay fotos nuevas, resumen (citas, realizadas, ₡ cobrado).
-- Cita: formulario con servicio (llena precio/duración), horas según horario e intervalo, aviso fuera de horario, aviso de traslape (confirm), estado, notas, check **A domicilio** (muestra campo Dirección solo si está marcado; citas viejas con dirección quedan marcadas). Tarjeta: WhatsApp, Enlace (copiar), Fotos (N, "nuevas"), Editar, Realizada, Eliminar (borra también fotos y ubicación). Dirección con "Ver mapa" (Google Maps). Ubicación de la clienta con "Abrir en Waze / Maps" y señas.
-- WhatsApp: `whatsapp://send?phone=506XXXXXXXX&text=...` (abre la app directo, sin pestaña nueva; si el número tiene 8 dígitos se antepone 506). Al guardar una cita nueva sale el diálogo "Cita guardada" con "Enviar por WhatsApp".
-- Servicios editables. Ajustes: nombre del negocio, horario por día, intervalo, plantilla de WhatsApp, **Sincronizar con tu calendario** (enlace de suscripción, copiar, iPhone/Mac via webcal://, Google Calendar via `calendar.google.com/calendar/r?cid=webcal://...`, regenerar), respaldo JSON export/import (sin fotos ni ubicaciones), cerrar sesión.
-- Página de la clienta: datos de la cita, **Agregar a mi calendario** (Google Calendar template + .ics del servidor), **Tu ubicación** (solo si es a domicilio: GPS, o pegar enlace de Waze/Maps, con ayuda de cómo copiarlo; extrae la URL si se pega texto con palabras), **Fotos de los diseños** (reduce a 1280 px JPEG en el celular, máx 8, comentario).
+Admin (`x-clave`): `GET /api/admin/estado`, `POST|DELETE /api/admin/invitaciones[/:codigo]`, `POST /api/admin/usuarios/:uid/estado|reset|borrar`, `POST /api/admin/migrar {uid}`. Borrar y migrar van **por tandas** (el cliente repite mientras `pendiente:true`) para no pasar el límite de 1.000 operaciones KV por solicitud.
+
+**Compatibilidad**: mientras la agenda de antes no se migre, `cuentaDeToken` y el feed responden con los datos sin prefijo, así los enlaces ya enviados siguen funcionando. La migración copia la agenda, crea `tok:` y `cal:` (mismo token de calendario) y mueve fotos (con vencimiento; las de citas de hace más de 30 días no se pasan), ubicaciones y solicitudes. La agenda vieja queda en `respaldo:agenda-antes-de-cuentas`.
+
+## 6. Funciones del panel (por cuenta)
+
+Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal del día, citas (servicio, horario, traslapes, a domicilio con dirección, estado, notas), WhatsApp (`whatsapp://send`, plantilla editable), fotos y ubicación de la clienta, Solicitudes (agendar por opción, fotos y ubicación pasan a la cita), Servicios, Ajustes (banner y colores, horario, plantilla, calendario sincronizado, respaldo JSON sin fotos), web app para iPhone. Nuevo en Ajustes: **Tu cuenta** (correo, cambiar enlace, cambiar contraseña, cerrar sesión). El enlace público que se copia es `https://<dominio>/<enlace>`.
 
 ## 7. Probado / no probado
 
-- Probado con KV simulado en Node: API completa (clave, rev/409, fotos y tope, validación de ubicaciones, .ics: zona, escape, plegado a 75 bytes, cruce de medianoche, feed y regeneración).
-- Probado en navegador de prueba (Playwright con page.setContent y fetch simulado): vistas, página temporal, domicilio, ubicación, botones de calendario.
-- Probado por Nancy en producción: entrar con clave, crear cita, WhatsApp llegó, subir fotos.
-- **NO probado en dispositivo real**: ver las fotos en el panel, GPS en el celular, .ics en iPhone, suscripción en Google/iPhone, `whatsapp://` en iPhone y en WhatsApp Desktop.
+- `pruebas/cuentas.mjs`: 70 pruebas de la API (todas ok).
+- Navegador de prueba (Playwright con fetch simulado): entrar, crear cuenta (código malo, enlace automático desde el nombre), sesión en encabezado, cuenta en Ajustes, olvidé contraseña sin correo, administración (clave mala, migración por tandas, cuentas e invitaciones), página pública por enlace (bueno, inexistente, incompleto).
+- `wrangler deploy --dry-run` ok.
+- **NO probado en producción** ni en celular real: todo lo de cuentas, la redirección `/<enlace>`, el correo de Resend, el vencimiento real de KV.
 
-## 8. Pendientes e ideas (nada comprometido)
+## 8. Pasos para Nancy tras publicar (orden importante)
 
-- Que Nancy pruebe lo de la sección 7 en celular real.
-- Probar en celular real la página para pedir cita (selector de fecha, fotos y GPS en iPhone), el banner con foto, los colores y la web app instalada.
-- Las solicitudes no avisan: la prestadora ve el número en la pestaña al abrir o tocar Actualizar.
-- Sección "Fotos nuevas" en la pantalla principal (ofrecida, sin respuesta).
-- `{domicilio}` en la plantilla de WhatsApp (ofrecido, sin respuesta).
-- Envío automático de WhatsApp: **descartado por ahora** (decisión de Nancy). Solo posible con WhatsApp Business Cloud API de Meta (cuenta Business verificada, número propio, plantillas aprobadas, costo por mensaje).
-- Fuera de alcance acordado: reservas hechas por la clienta, recordatorios automáticos, borrado automático de fotos viejas, multiusuario.
-- Seguridad: no hay límite de intentos de clave (usar clave larga); la clave queda en localStorage del navegador de la prestadora.
-- Tamaño: todo `agenda` es un solo valor KV (límite de la API: 4 MB); suficiente para miles de citas, pero si crece mucho habría que partirlo.
+1. Abrir `https://<dominio>/admin.html` y entrar con la clave de siempre (`CLAVE_EDICION`).
+2. Crear un código de invitación para ella.
+3. En `https://<dominio>/` tocar **Crear cuenta** con ese código.
+4. Volver a `/admin.html` > "Datos de antes de las cuentas" > elegir su cuenta > **Pasar datos**.
+5. Crear códigos para las demás profesionales (botón "Copiar mensaje" arma el texto para WhatsApp).
+6. Opcional: secreto `RESEND_API_KEY` para el correo de recuperar contraseña.
+
+## 9. Pendientes e ideas
+
+- Probar todo en producción y celular real (sección 7).
+- Página del salón con los servicios de todas las profesionales (Nancy la quiere "luego").
+- Si el espacio crece: pasar fotos a Cloudflare R2 (ver COSTOS.md).
+- Aviso de privacidad / términos para las profesionales (guardan datos de sus clientas en la cuenta de Nancy).
+- Ideas viejas sin respuesta: sección "Fotos nuevas", `{domicilio}` en la plantilla.
+- Envío automático de WhatsApp descartado por ahora (solo con WhatsApp Business Cloud API de Meta).
+- `PUT /api/data` acepta hasta 300 citas nuevas por vez (importar respaldos grandes en partes).
