@@ -20,25 +20,24 @@ App para agendar citas de una manicurista (o cualquier persona que brinde servic
 ## Estructura
 
 ```
-public/            sitio estático (output de Cloudflare Pages)
-  index.html, app.js      panel de la prestadora
-  c.html, c.js            página de la clienta
+public/                    sitio estático (assets del Worker)
+  index.html, app.js       panel de la prestadora
+  c.html, c.js             página de la clienta
   styles.css, _headers
-functions/api/[[path]].js API (Pages Functions + Workers KV)
+functions/api/[[path]].js  lógica de la API (usa Workers KV)
+worker.js                  entrada del Worker: enruta /api/* a la lógica
+wrangler.toml              Worker + assets + binding AGENDA_KV
 ```
 
 Datos en KV: `agenda` (config + citas, con campo `rev` para evitar sobrescrituras entre dispositivos) y `foto:<token>:<id>` (una entrada por foto).
 
-## Despliegue en Cloudflare Pages
+## Despliegue (Cloudflare Worker con assets, conectado a GitHub)
 
-1. Cloudflare > Workers & Pages > Create > Pages > conectar el repo `Nancyms1012/agenda-citas`, rama `main`.
-2. Framework preset: **None**. Build command: vacío. **Build output directory: `public`**.
-3. Después del primer deploy, en el proyecto: **Settings > Bindings > Add > KV namespace**
-   - Variable name: `AGENDA_KV`, y elegir (o crear) un namespace, por ejemplo `agenda-citas`.
-4. **Settings > Variables and Secrets > Add**: secreto `CLAVE_EDICION` con la clave que usará la prestadora (larga, no una palabra común).
-5. Volver a desplegar (Deployments > Retry deployment) para que tome el binding y el secreto.
+El proyecto se despliega como Worker (igual que Horas Extra). Cada `git push` a `main` redespliega solo con `wrangler deploy`.
 
-Cada `git push` a `main` redespliega solo. Tras cambiar archivos de `public/`, subir el número `?v=N` en `index.html` y `c.html`.
+- El KV `AGENDA_KV` está declarado en `wrangler.toml` con el ID del namespace (no se enlaza a mano en el panel, porque un despliegue borraría ese enlace).
+- Secreto `CLAVE_EDICION`: panel de Cloudflare > Workers & Pages > `agenda-citas` > Settings > Variables and Secrets > Add (tipo Secret). Es la clave de la prestadora; usar una larga.
+- Tras cambiar archivos de `public/`, subir el número `?v=N` en `index.html` y `c.html`.
 
 ## Notas de seguridad
 

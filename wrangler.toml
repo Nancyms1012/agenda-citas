@@ -1,0 +1,14 @@
+name = "agenda-citas"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Archivos estáticos (panel y página de la clienta)
+[assets]
+directory = "./public"
+
+# Datos: citas y fotos
+[[kv_namespaces]]
+binding = "AGENDA_KV"
+id = "0c7aa316b62047a49b9be074bf286271"
+
+# Secreto requerido (se agrega en el panel: Settings > Variables and Secrets): CLAVE_EDICION
