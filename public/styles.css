@@ -125,3 +125,10 @@ dialog h2{font-size:1.15rem}
 .sem-cita .h{font-weight:700;color:var(--rosa-osc);margin-right:.4rem}
 .sem-vacia{padding:.4rem .8rem;font-size:.85rem;color:var(--gris)}
 #panel-dia .cal-cab h2{text-transform:none}
+
+/* Página temporal del día (sobre el mes o la semana) */
+#panel-dia.flotante{position:fixed;inset:0;z-index:30;background:var(--fondo);overflow-y:auto;padding:0 1rem 2rem;animation:subir .18s ease-out}
+#panel-dia.flotante > *{max-width:760px;margin-left:auto;margin-right:auto}
+.flot-cab{position:sticky;top:0;z-index:2;background:var(--fondo);display:flex;justify-content:space-between;align-items:center;padding:.8rem 0 .4rem;border-bottom:1px solid var(--borde)}
+body.sin-scroll{overflow:hidden}
+@keyframes subir{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}

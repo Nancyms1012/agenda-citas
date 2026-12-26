@@ -202,17 +202,18 @@ function setVista(v, desde) {
   if (!desde) localStorage.setItem('agenda_vista', v);
   pintarVista();
 }
-function abrirDia(f, desde) { irAFecha(f); setVista('dia', desde); window.scrollTo(0, 0); }
+function abrirDia(f, desde) { irAFecha(f); setVista('dia', desde); $('#panel-dia').scrollTop = 0; }
 
 function pintarVista() {
   pintarCalendario(); pintarSemana(); pintarDia();
-  $('#panel-mes').classList.toggle('oculto', vista !== 'mes');
-  $('#panel-semana').classList.toggle('oculto', vista !== 'semana');
+  const flot = vista === 'dia' && !!volverA; // día abierto como página temporal
+  $('#panel-mes').classList.toggle('oculto', !(vista === 'mes' || (flot && volverA === 'mes')));
+  $('#panel-semana').classList.toggle('oculto', !(vista === 'semana' || (flot && volverA === 'semana')));
   $('#panel-dia').classList.toggle('oculto', vista !== 'dia');
-  document.querySelectorAll('#seg-vistas button').forEach((b) => b.classList.toggle('activa', b.dataset.v === vista));
-  const v = $('#volver');
-  v.classList.toggle('oculto', !(vista === 'dia' && volverA));
-  v.textContent = volverA === 'semana' ? '← Volver a la semana' : '← Volver al mes';
+  $('#panel-dia').classList.toggle('flotante', flot);
+  $('#flot-cab').classList.toggle('oculto', !flot);
+  document.body.classList.toggle('sin-scroll', flot);
+  document.querySelectorAll('#seg-vistas button').forEach((b) => b.classList.toggle('activa', b.dataset.v === (flot ? volverA : vista)));
 }
 
 function pintarSemana() {
@@ -245,6 +246,8 @@ $('#dia-ant').addEventListener('click', () => { irAFecha(sumarDias(diaSel, -1));
 $('#dia-sig').addEventListener('click', () => { irAFecha(sumarDias(diaSel, 1)); pintarVista(); });
 ['#ir-hoy', '#ir-hoy-sem', '#ir-hoy-dia'].forEach((s) => $(s).addEventListener('click', () => { irAFecha(iso(new Date())); pintarVista(); }));
 $('#volver').addEventListener('click', () => setVista(volverA || 'mes'));
+$('#nueva-cita-dia').addEventListener('click', () => abrirCita(null));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vista === 'dia' && volverA && !document.querySelector('dialog[open]')) setVista(volverA); });
 document.querySelectorAll('#seg-vistas button').forEach((b) => b.addEventListener('click', () => {
   if (vista === 'mes') { // si se navegó a otro mes, las vistas día/semana parten de ese mes
     const hoy = iso(new Date()), d = fechaDe(diaSel);
