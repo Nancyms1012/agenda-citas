@@ -41,7 +41,7 @@ function mensajeWa(c) {
 }
 function hrefWa(c) {
   const n = telWa(c.telefono);
-  return n ? `https://wa.me/${n}?text=${encodeURIComponent(mensajeWa(c))}` : '';
+  return n ? `whatsapp://send?phone=${n}&text=${encodeURIComponent(mensajeWa(c))}` : ''; // abre la app directo
 }
 function toast(msg, mal) {
   const t = document.createElement('div');
@@ -285,7 +285,7 @@ function pintarDia() {
       ${S.ubic[c.token] ? `<div class="ubic-cita">📍 <strong>Ubicación de la clienta:</strong> ${enlacesUbic(S.ubic[c.token]).map(([n, h]) => `<a class="btn sec chico" target="_blank" rel="noopener" href="${esc(h)}">Abrir en ${n}</a>`).join(' ')}${S.ubic[c.token].referencias ? `<div class="det">Señas: ${esc(S.ubic[c.token].referencias)}</div>` : ''}</div>` : ''}
       ${c.notas ? `<div class="det">📝 ${esc(c.notas)}</div>` : ''}
       <div class="acciones">
-        ${wa ? `<a class="btn verde chico" target="_blank" rel="noopener" href="${esc(wa)}">WhatsApp</a>` : ''}
+        ${wa ? `<a class="btn verde chico" href="${esc(wa)}">WhatsApp</a>` : ''}
         <button class="btn sec chico" data-acc="enlace">🔗 Enlace</button>
         <button class="btn sec chico" data-acc="fotos">📷 Fotos (${n})${nuevasFotos(c) ? '<span class="etiqueta nueva">nuevas</span>' : ''}</button>
         <button class="btn sec chico" data-acc="editar">Editar</button>
