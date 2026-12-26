@@ -106,3 +106,22 @@ dialog h2{font-size:1.15rem}
   .srv-fila{grid-template-columns:1fr 80px 60px 32px}
   main{padding:.7rem}
 }
+
+/* Vistas del calendario */
+.barra-vistas{display:flex;gap:.6rem;align-items:center;margin-bottom:.8rem}
+.seg{display:flex;flex:1;background:var(--rosa-claro);border-radius:999px;padding:3px}
+.seg button{flex:1;border:0;background:none;padding:.45rem .2rem;border-radius:999px;font-weight:600;color:var(--rosa-osc);cursor:pointer}
+.seg button.activa{background:var(--rosa);color:#fff}
+.cal-cab h2{text-align:center;flex:1}
+#panel-dia .cal-cab h2::first-letter{text-transform:uppercase}
+.sem-dia{background:#fff;border:1px solid var(--borde);border-radius:var(--radio);margin-bottom:.5rem;overflow:hidden}
+.sem-dia.hoy{border-color:var(--rosa);box-shadow:inset 0 0 0 1px var(--rosa)}
+.sem-dia.cerrado{background:#f3eef0}
+.sem-cab{display:flex;justify-content:space-between;width:100%;border:0;background:var(--rosa-claro);padding:.5rem .8rem;font-weight:700;color:var(--rosa-osc);cursor:pointer;text-align:left}
+.sem-cab span:first-child::first-letter{text-transform:uppercase}
+.sem-dia.cerrado .sem-cab{background:#e9e2e6;color:#7b7380}
+.sem-cita{display:block;width:100%;border:0;border-top:1px solid var(--borde);background:none;padding:.5rem .8rem;text-align:left;cursor:pointer}
+.sem-cita.cancelada{opacity:.5;text-decoration:line-through}
+.sem-cita .h{font-weight:700;color:var(--rosa-osc);margin-right:.4rem}
+.sem-vacia{padding:.4rem .8rem;font-size:.85rem;color:var(--gris)}
+#panel-dia .cal-cab h2{text-transform:none}

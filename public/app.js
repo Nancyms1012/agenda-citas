@@ -14,6 +14,9 @@ let vistas = JSON.parse(localStorage.getItem('agenda_vistas') || '{}');
 let mes = new Date(); mes.setDate(1);
 let diaSel = iso(new Date());
 let editId = null;
+let vista = localStorage.getItem('agenda_vista') || 'mes';
+if (!['dia', 'semana', 'mes'].includes(vista)) vista = 'mes';
+let volverA = null; // vista a la que regresa el botón Volver
 
 /* ---------- utilidades ---------- */
 function iso(d) {
@@ -150,7 +153,7 @@ document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('
 function pintarTodo() {
   document.title = S.config.negocio;
   $('#titulo-negocio').textContent = '💅 ' + S.config.negocio;
-  pintarCalendario(); pintarDia(); pintarServicios(); pintarAjustes();
+  pintarVista(); pintarServicios(); pintarAjustes();
 }
 
 /* ---------- calendario ---------- */
@@ -185,13 +188,70 @@ function pintarCalendario() {
 $('#cal').addEventListener('click', (e) => {
   const b = e.target.closest('.dia[data-f]');
   if (!b) return;
-  diaSel = b.dataset.f; pintarCalendario(); pintarDia();
+  abrirDia(b.dataset.f, 'mes');
 });
-$('#mes-ant').addEventListener('click', () => { mes.setMonth(mes.getMonth() - 1); pintarCalendario(); });
-$('#mes-sig').addEventListener('click', () => { mes.setMonth(mes.getMonth() + 1); pintarCalendario(); });
-$('#ir-hoy').addEventListener('click', () => {
-  mes = new Date(); mes.setDate(1); diaSel = iso(new Date()); pintarCalendario(); pintarDia();
+$('#mes-ant').addEventListener('click', () => { mes.setMonth(mes.getMonth() - 1); pintarVista(); });
+$('#mes-sig').addEventListener('click', () => { mes.setMonth(mes.getMonth() + 1); pintarVista(); });
+
+/* ---------- vistas: día / semana / mes ---------- */
+function sumarDias(f, n) { const d = fechaDe(f); d.setDate(d.getDate() + n); return iso(d); }
+function irAFecha(f) { diaSel = f; const d = fechaDe(f); mes = new Date(d.getFullYear(), d.getMonth(), 1); }
+
+function setVista(v, desde) {
+  vista = v; volverA = desde || null;
+  if (!desde) localStorage.setItem('agenda_vista', v);
+  pintarVista();
+}
+function abrirDia(f, desde) { irAFecha(f); setVista('dia', desde); window.scrollTo(0, 0); }
+
+function pintarVista() {
+  pintarCalendario(); pintarSemana(); pintarDia();
+  $('#panel-mes').classList.toggle('oculto', vista !== 'mes');
+  $('#panel-semana').classList.toggle('oculto', vista !== 'semana');
+  $('#panel-dia').classList.toggle('oculto', vista !== 'dia');
+  document.querySelectorAll('#seg-vistas button').forEach((b) => b.classList.toggle('activa', b.dataset.v === vista));
+  const v = $('#volver');
+  v.classList.toggle('oculto', !(vista === 'dia' && volverA));
+  v.textContent = volverA === 'semana' ? '← Volver a la semana' : '← Volver al mes';
+}
+
+function pintarSemana() {
+  const d0 = fechaDe(diaSel); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7));
+  const ini = iso(d0), fin = sumarDias(ini, 6);
+  const di = fechaDe(ini), df = fechaDe(fin);
+  const corto = (d) => `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
+  $('#sem-titulo').textContent = `${corto(di)} – ${corto(df)} ${df.getFullYear()}`;
+  const hoy = iso(new Date());
+  let html = '';
+  for (let i = 0; i < 7; i++) {
+    const f = sumarDias(ini, i);
+    const cerrado = !S.config.horario[dowDe(f)].abierto;
+    const lista = citasDe(f);
+    html += `<div class="sem-dia ${cerrado ? 'cerrado' : ''} ${f === hoy ? 'hoy' : ''}">
+      <button class="sem-cab" data-f="${f}"><span>${fechaLarga(f)}</span><span>${lista.filter((c) => c.estado !== 'cancelada').length || ''}</span></button>
+      ${lista.map((c) => `<button class="sem-cita ${esc(c.estado)}" data-f="${f}"><span class="h">${hora12(c.hora)}</span>${esc(c.nombre)} · ${esc(c.servicio)}${nuevasFotos(c) ? ' 📷' : ''}${c.estado === 'realizada' ? ' ✔' : ''}</button>`).join('')
+        || `<div class="sem-vacia">${cerrado ? 'Sin atención' : 'Sin citas'}</div>`}
+    </div>`;
+  }
+  $('#semana-lista').innerHTML = html;
+}
+$('#semana-lista').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-f]');
+  if (b) abrirDia(b.dataset.f, 'semana');
 });
+$('#sem-ant').addEventListener('click', () => { irAFecha(sumarDias(diaSel, -7)); pintarVista(); });
+$('#sem-sig').addEventListener('click', () => { irAFecha(sumarDias(diaSel, 7)); pintarVista(); });
+$('#dia-ant').addEventListener('click', () => { irAFecha(sumarDias(diaSel, -1)); pintarVista(); });
+$('#dia-sig').addEventListener('click', () => { irAFecha(sumarDias(diaSel, 1)); pintarVista(); });
+['#ir-hoy', '#ir-hoy-sem', '#ir-hoy-dia'].forEach((s) => $(s).addEventListener('click', () => { irAFecha(iso(new Date())); pintarVista(); }));
+$('#volver').addEventListener('click', () => setVista(volverA || 'mes'));
+document.querySelectorAll('#seg-vistas button').forEach((b) => b.addEventListener('click', () => {
+  if (vista === 'mes') { // si se navegó a otro mes, las vistas día/semana parten de ese mes
+    const hoy = iso(new Date()), d = fechaDe(diaSel);
+    if (d.getMonth() !== mes.getMonth() || d.getFullYear() !== mes.getFullYear()) diaSel = hoy.startsWith(iso(mes).slice(0, 7)) ? hoy : iso(mes);
+  }
+  setVista(b.dataset.v);
+}));
 
 /* ---------- citas del día ---------- */
 function pintarDia() {
@@ -230,14 +290,14 @@ $('#lista-dia').addEventListener('click', async (e) => {
   if (!c) return;
   const acc = btn.dataset.acc;
   if (acc === 'editar') abrirCita(c);
-  if (acc === 'realizada') { c.estado = 'realizada'; guardar(); pintarCalendario(); pintarDia(); }
+  if (acc === 'realizada') { c.estado = 'realizada'; guardar(); pintarVista(); }
   if (acc === 'enlace') copiar(enlaceCita(c));
   if (acc === 'fotos') abrirFotos(c);
   if (acc === 'eliminar') {
     if (!confirm(`¿Eliminar la cita de ${c.nombre}? También se borran sus fotos.`)) return;
     try { await api('/api/fotos/' + c.token, { method: 'DELETE' }); } catch (err) { /* sigue */ }
     S.citas = S.citas.filter((x) => x !== c); delete S.fotos[c.token];
-    guardar(); pintarCalendario(); pintarDia();
+    guardar(); pintarVista();
   }
 });
 
@@ -340,7 +400,7 @@ $('#form-cita').addEventListener('submit', (e) => {
   else { c = Object.assign({ id: uid(), token: nuevoToken() }, datos); S.citas.push(c); }
   $('#dlg-cita').close();
   diaSel = fecha; const d = fechaDe(fecha); mes = new Date(d.getFullYear(), d.getMonth(), 1);
-  guardar(); pintarCalendario(); pintarDia();
+  guardar(); pintarVista();
   if (!previa) mostrarListo(c);
 });
 
@@ -367,7 +427,7 @@ async function abrirFotos(c) {
     $('#fotos-nota').textContent = j.fotos.length ? (nota ? `Nota de la clienta: ${nota}` : 'Tocá una foto para verla grande.') : 'Todavía no ha subido fotos.';
     $('#fotos-grid').innerHTML = j.fotos.map((f) => `<div class="f"><img src="${f.data}" alt="Diseño" data-id="${esc(f.id)}"><button class="x" data-del="${esc(f.id)}" aria-label="Borrar">✕</button></div>`).join('');
     $('#fotos-grid').dataset.token = c.token;
-    pintarCalendario(); pintarDia();
+    pintarVista();
   } catch (e) { $('#fotos-nota').textContent = e.message; }
 }
 $('#fotos-grid').addEventListener('click', async (e) => {
@@ -387,7 +447,7 @@ $('#fotos-grid').addEventListener('click', async (e) => {
       del.closest('.f').remove();
       S.fotos[token] = Math.max(0, (S.fotos[token] || 1) - 1); vistas[token] = S.fotos[token];
       localStorage.setItem('agenda_vistas', JSON.stringify(vistas));
-      pintarDia();
+      pintarVista();
     } catch (err) { toast(err.message, true); }
   }
 });
@@ -444,14 +504,14 @@ $('#aj-horario').addEventListener('change', (e) => {
   if (k === 'abierto') h.abierto = e.target.checked;
   else if (e.target.value) h[k] = e.target.value;
   if (aMin(h.hasta) <= aMin(h.desde)) { toast('La hora de cierre debe ser después de la apertura', true); h.hasta = deMin(Math.min(aMin(h.desde) + 60, 1439)); }
-  guardar(); pintarAjustes(); pintarCalendario(); pintarDia();
+  guardar(); pintarAjustes(); pintarVista();
 });
 $('#aj-negocio').addEventListener('change', (e) => {
   S.config.negocio = e.target.value.trim() || 'Agenda de Citas';
   guardar(); pintarTodo();
 });
 $('#aj-intervalo').addEventListener('change', (e) => { S.config.intervalo = +e.target.value; guardar(); });
-$('#aj-plantilla').addEventListener('change', (e) => { S.config.plantilla = e.target.value.trim() || PLANTILLA; guardar(); pintarDia(); });
+$('#aj-plantilla').addEventListener('change', (e) => { S.config.plantilla = e.target.value.trim() || PLANTILLA; guardar(); pintarVista(); });
 
 /* ---------- respaldo ---------- */
 $('#exportar').addEventListener('click', () => {

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Agenda de Citas</title>
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -37,20 +37,50 @@
   <main>
     <!-- Calendario -->
     <section id="v-calendario" class="vista activa">
-      <div class="cal-cab">
-        <button id="mes-ant" aria-label="Mes anterior">‹</button>
-        <h2 id="mes-titulo"></h2>
-        <button id="mes-sig" aria-label="Mes siguiente">›</button>
-      </div>
-      <div class="cal" id="cal"></div>
-      <div class="resumen-mes" id="resumen-mes"></div>
-      <div class="fila"><button class="btn sec chico" id="ir-hoy">Ir a hoy</button></div>
-
-      <div class="dia-cab">
-        <h3 id="dia-titulo"></h3>
+      <div class="barra-vistas">
+        <div class="seg" id="seg-vistas">
+          <button data-v="dia">Día</button>
+          <button data-v="semana">Semana</button>
+          <button data-v="mes">Mes</button>
+        </div>
         <button class="btn chico" id="nueva-cita">+ Nueva cita</button>
       </div>
-      <div id="lista-dia"></div>
+
+      <!-- Mes -->
+      <div id="panel-mes">
+        <div class="cal-cab">
+          <button id="mes-ant" aria-label="Mes anterior">‹</button>
+          <h2 id="mes-titulo"></h2>
+          <button id="mes-sig" aria-label="Mes siguiente">›</button>
+        </div>
+        <div class="cal" id="cal"></div>
+        <div class="resumen-mes" id="resumen-mes"></div>
+        <p class="nota">Tocá un día para ver sus citas.</p>
+        <div class="fila"><button class="btn sec chico" id="ir-hoy">Ir a hoy</button></div>
+      </div>
+
+      <!-- Semana -->
+      <div id="panel-semana" class="oculto">
+        <div class="cal-cab">
+          <button id="sem-ant" aria-label="Semana anterior">‹</button>
+          <h2 id="sem-titulo"></h2>
+          <button id="sem-sig" aria-label="Semana siguiente">›</button>
+        </div>
+        <div id="semana-lista"></div>
+        <div class="fila"><button class="btn sec chico" id="ir-hoy-sem">Ir a hoy</button></div>
+      </div>
+
+      <!-- Día -->
+      <div id="panel-dia" class="oculto">
+        <button class="btn sec chico oculto" id="volver">← Volver</button>
+        <div class="cal-cab" style="margin-top:.5rem">
+          <button id="dia-ant" aria-label="Día anterior">‹</button>
+          <h2 id="dia-titulo"></h2>
+          <button id="dia-sig" aria-label="Día siguiente">›</button>
+        </div>
+        <div id="lista-dia"></div>
+        <div class="fila"><button class="btn sec chico" id="ir-hoy-dia">Ir a hoy</button></div>
+      </div>
     </section>
 
     <!-- Servicios -->
@@ -154,6 +184,6 @@
   <div class="fila" style="justify-content:flex-end"><button class="btn sec" id="fotos-cerrar">Cerrar</button></div>
 </dialog>
 
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
