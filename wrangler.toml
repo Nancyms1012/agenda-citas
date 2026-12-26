@@ -2,6 +2,9 @@ name = "agenda-citas"
 main = "worker.js"
 compatibility_date = "2025-01-01"
 
+# Conserva las variables y secretos creados en el panel de Cloudflare al desplegar
+keep_vars = true
+
 # Archivos estáticos (panel y página de la clienta)
 [assets]
 directory = "./public"
