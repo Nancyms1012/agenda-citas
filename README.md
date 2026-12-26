@@ -6,7 +6,7 @@ App para agendar citas de una manicurista (o cualquier persona que brinde servic
 
 **Panel de la prestadora** (`/`, protegido con clave)
 - Calendario mensual con el número de citas por día, días sin atención en gris y marca 📷 cuando una clienta subió fotos nuevas.
-- Citas: nombre, teléfono, servicio, fecha, hora, duración, precio, notas y estado (pendiente, realizada, cancelada). Avisa si dos citas se traslapan o si caen fuera del horario.
+- Citas: nombre, teléfono, domicilio (opcional, con enlace a Google Maps), servicio, fecha, hora, duración, precio, notas y estado (pendiente, realizada, cancelada). Avisa si dos citas se traslapan o si caen fuera del horario.
 - Servicios editables (nombre, precio en ₡, minutos).
 - Horario configurable por día (abierto/cerrado, apertura y cierre) e intervalo entre horas (15, 30 o 60 min).
 - Botón de WhatsApp con mensaje listo (plantilla editable) que incluye el enlace para subir fotos.

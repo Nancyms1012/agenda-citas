@@ -230,7 +230,7 @@ function pintarSemana() {
     const lista = citasDe(f);
     html += `<div class="sem-dia ${cerrado ? 'cerrado' : ''} ${f === hoy ? 'hoy' : ''}">
       <button class="sem-cab" data-f="${f}"><span>${fechaLarga(f)}</span><span>${lista.filter((c) => c.estado !== 'cancelada').length || ''}</span></button>
-      ${lista.map((c) => `<button class="sem-cita ${esc(c.estado)}" data-f="${f}"><span class="h">${hora12(c.hora)}</span>${esc(c.nombre)} · ${esc(c.servicio)}${nuevasFotos(c) ? ' 📷' : ''}${c.estado === 'realizada' ? ' ✔' : ''}</button>`).join('')
+      ${lista.map((c) => `<button class="sem-cita ${esc(c.estado)}" data-f="${f}"><span class="h">${hora12(c.hora)}</span>${esc(c.nombre)} · ${esc(c.servicio)}${nuevasFotos(c) ? ' 📷' : ''}${c.estado === 'realizada' ? ' ✔' : ''}${c.domicilio ? `<span class="dom">🏠 ${esc(c.domicilio)}</span>` : ''}</button>`).join('')
         || `<div class="sem-vacia">${cerrado ? 'Sin atención' : 'Sin citas'}</div>`}
     </div>`;
   }
@@ -272,6 +272,7 @@ function pintarDia() {
       <div><span class="hora">${hora12(c.hora)} – ${hora12(fin)}</span>${et}</div>
       <div class="quien">${esc(c.nombre)}</div>
       <div class="det">${esc(c.servicio)}${c.precio ? ' · ' + colones(c.precio) : ''}${c.telefono ? ' · ' + esc(c.telefono) : ''}</div>
+      ${c.domicilio ? `<div class="det">🏠 ${esc(c.domicilio)} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.domicilio)}" target="_blank" rel="noopener">Ver mapa</a></div>` : ''}
       ${c.notas ? `<div class="det">📝 ${esc(c.notas)}</div>` : ''}
       <div class="acciones">
         ${wa ? `<a class="btn verde chico" target="_blank" rel="noopener" href="${esc(wa)}">WhatsApp</a>` : ''}
@@ -358,6 +359,7 @@ function abrirCita(c) {
   $('#c-fecha').value = c ? c.fecha : diaSel;
   $('#c-estado').value = c ? c.estado : 'pendiente';
   $('#c-notas').value = c ? c.notas || '' : '';
+  $('#c-domicilio').value = c ? c.domicilio || '' : '';
   if (c) { $('#c-dur').value = c.duracion; $('#c-precio').value = c.precio || ''; }
   else aplicarServicio();
   pintarHoras(c ? c.hora : '');
@@ -397,6 +399,7 @@ $('#form-cita').addEventListener('submit', (e) => {
     precio: +$('#c-precio').value || 0,
     estado: estadoC,
     notas: $('#c-notas').value.trim(),
+    domicilio: $('#c-domicilio').value.trim(),
   };
   let c;
   if (previa) { Object.assign(previa, datos); c = previa; }

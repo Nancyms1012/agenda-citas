@@ -132,3 +132,5 @@ dialog h2{font-size:1.15rem}
 .flot-cab{position:sticky;top:0;z-index:2;background:var(--fondo);display:flex;justify-content:space-between;align-items:center;padding:.8rem 0 .4rem;border-bottom:1px solid var(--borde)}
 body.sin-scroll{overflow:hidden}
 @keyframes subir{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.cita .det a{color:var(--rosa-osc);font-weight:600}
+.sem-cita .dom{display:block;font-size:.8rem;color:var(--gris)}
