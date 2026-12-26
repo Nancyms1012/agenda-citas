@@ -40,8 +40,11 @@ function pintar() {
     d.appendChild(b); d.appendChild(document.createTextNode(v));
     $('#datos').appendChild(d);
   });
+  $('#bloque-ubic').classList.toggle('oculto', !info.aDomicilio);
+  pintarUbicacion();
   if (info.estado === 'cancelada') {
     $('#bloque-fotos').classList.add('oculto');
+    $('#bloque-ubic').classList.add('oculto');
     const e = document.createElement('p'); e.className = 'error'; e.textContent = 'Esta cita fue cancelada.';
     $('#datos').appendChild(e);
     return;
@@ -119,6 +122,77 @@ $('#enviar').addEventListener('click', async () => {
     $('#enviar').disabled = pend.length === 0;
   }
   $('#enviar').textContent = 'Enviar fotos';
+});
+
+/* ---------- ubicación ---------- */
+let coords = null; // { lat, lng } obtenidas con el GPS del celular
+
+function enlacesDe(u) {
+  if (u.lat != null) return [
+    ['Waze', `https://waze.com/ul?ll=${u.lat},${u.lng}&navigate=yes`],
+    ['Google Maps', `https://www.google.com/maps/search/?api=1&query=${u.lat},${u.lng}`],
+  ];
+  return [[/waze/i.test(u.link) ? 'Waze' : 'el mapa', u.link]];
+}
+
+function pintarUbicacion() {
+  const u = info.ubicacion;
+  const box = $('#ubic-actual');
+  box.innerHTML = '';
+  if (!u) { box.classList.add('oculto'); $('#ubic-enviar').textContent = 'Enviar ubicación'; return; }
+  box.classList.remove('oculto');
+  const t = document.createElement('div'); t.innerHTML = '<strong>✅ Ya enviaste tu ubicación.</strong> Podés cambiarla abajo.';
+  box.appendChild(t);
+  const fila = document.createElement('div'); fila.className = 'fila';
+  enlacesDe(u).forEach(([n, href]) => {
+    const a = document.createElement('a'); a.className = 'btn sec chico'; a.target = '_blank'; a.rel = 'noopener';
+    a.href = href; a.textContent = 'Ver en ' + n; fila.appendChild(a);
+  });
+  box.appendChild(fila);
+  if (u.referencias) { const r = document.createElement('div'); r.className = 'nota'; r.textContent = 'Señas: ' + u.referencias; box.appendChild(r); }
+  $('#ubic-enviar').textContent = 'Actualizar ubicación';
+}
+
+$('#ubic-gps').addEventListener('click', () => {
+  const msg = $('#ubic-msg'); msg.className = 'error'; msg.textContent = '';
+  if (!navigator.geolocation) { msg.textContent = 'Tu navegador no permite obtener la ubicación. Pegá el enlace de Waze o Maps.'; return; }
+  $('#ubic-gps').disabled = true; $('#ubic-gps').textContent = 'Buscando tu ubicación…';
+  navigator.geolocation.getCurrentPosition((p) => {
+    coords = { lat: p.coords.latitude, lng: p.coords.longitude };
+    $('#ubic-link').value = '';
+    $('#ubic-gps').disabled = false; $('#ubic-gps').textContent = '📍 Ubicación tomada ✓ (tocá para repetir)';
+    msg.className = 'nota';
+    msg.textContent = `Precisión aproximada: ${Math.round(p.coords.accuracy)} m. Tocá "Enviar ubicación" para mandarla.`;
+  }, (err) => {
+    $('#ubic-gps').disabled = false; $('#ubic-gps').textContent = '📍 Usar mi ubicación actual';
+    msg.textContent = err.code === 1
+      ? 'No diste permiso para usar tu ubicación. Podés permitirlo en los ajustes del navegador o pegar el enlace de Waze o Maps.'
+      : 'No se pudo obtener tu ubicación. Pegá el enlace de Waze o Maps.';
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+});
+$('#ubic-link').addEventListener('input', () => {
+  if ($('#ubic-link').value.trim()) { coords = null; $('#ubic-gps').textContent = '📍 Usar mi ubicación actual'; }
+});
+
+$('#ubic-enviar').addEventListener('click', async () => {
+  const msg = $('#ubic-msg'); msg.className = 'error'; msg.textContent = '';
+  let link = $('#ubic-link').value.trim();
+  const m = link.match(/https:\/\/\S+/); // el texto copiado a veces trae palabras antes del enlace
+  if (m) link = m[0];
+  if (!coords && !link) { msg.textContent = 'Tocá "Usar mi ubicación actual" o pegá un enlace.'; return; }
+  const body = coords ? { lat: coords.lat, lng: coords.lng } : { link };
+  body.referencias = $('#ubic-ref').value.trim();
+  $('#ubic-enviar').disabled = true;
+  try {
+    const r = await fetch(`/api/cita/${token}/ubicacion`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'No se pudo enviar la ubicación.');
+    info.ubicacion = j.ubicacion; coords = null;
+    $('#ubic-link').value = ''; $('#ubic-gps').textContent = '📍 Usar mi ubicación actual';
+    pintarUbicacion();
+    msg.className = 'nota'; msg.textContent = '✅ ¡Ubicación enviada!';
+  } catch (e) { msg.textContent = e.message; }
+  $('#ubic-enviar').disabled = false;
 });
 
 cargar();

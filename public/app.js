@@ -8,7 +8,7 @@ const ORDEN_SEMANA = [1, 2, 3, 4, 5, 6, 0];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const PLANTILLA = 'Hola {nombre} 💅 Te confirmo tu cita de {servicio} el {fecha} a las {hora}. Si querés, podés subir fotos de los diseños que te gustan en este enlace: {enlace}';
 
-let S = { rev: 0, config: null, citas: [], fotos: {} };
+let S = { rev: 0, config: null, citas: [], fotos: {}, ubic: {} };
 let clave = localStorage.getItem('agenda_clave') || '';
 let vistas = JSON.parse(localStorage.getItem('agenda_vistas') || '{}');
 let mes = new Date(); mes.setDate(1);
@@ -134,7 +134,7 @@ $('#salir').addEventListener('click', () => {
 
 async function cargar() {
   const j = await api('/api/data');
-  S.rev = j.rev || 0; S.fotos = j.fotos || {};
+  S.rev = j.rev || 0; S.fotos = j.fotos || {}; S.ubic = j.ubicaciones || {};
   S.citas = j.citas || [];
   S.config = j.vacio ? configDefecto() : j.config;
   normalizarConfig();
@@ -159,6 +159,14 @@ function pintarTodo() {
 /* ---------- calendario ---------- */
 function citasDe(fecha) {
   return S.citas.filter((c) => c.fecha === fecha).sort((a, b) => a.hora.localeCompare(b.hora));
+}
+function enlacesUbic(u) {
+  if (!u) return [];
+  if (u.lat != null) return [
+    ['Waze', `https://waze.com/ul?ll=${u.lat},${u.lng}&navigate=yes`],
+    ['Maps', `https://www.google.com/maps/search/?api=1&query=${u.lat},${u.lng}`],
+  ];
+  return [[/waze/i.test(u.link) ? 'Waze' : 'Mapa', u.link]];
 }
 function nuevasFotos(c) { return (S.fotos[c.token] || 0) > (vistas[c.token] || 0); }
 
@@ -230,7 +238,7 @@ function pintarSemana() {
     const lista = citasDe(f);
     html += `<div class="sem-dia ${cerrado ? 'cerrado' : ''} ${f === hoy ? 'hoy' : ''}">
       <button class="sem-cab" data-f="${f}"><span>${fechaLarga(f)}</span><span>${lista.filter((c) => c.estado !== 'cancelada').length || ''}</span></button>
-      ${lista.map((c) => `<button class="sem-cita ${esc(c.estado)}" data-f="${f}"><span class="h">${hora12(c.hora)}</span>${esc(c.nombre)} · ${esc(c.servicio)}${nuevasFotos(c) ? ' 📷' : ''}${c.estado === 'realizada' ? ' ✔' : ''}${c.domicilio ? `<span class="dom">🏠 ${esc(c.domicilio)}</span>` : ''}</button>`).join('')
+      ${lista.map((c) => `<button class="sem-cita ${esc(c.estado)}" data-f="${f}"><span class="h">${hora12(c.hora)}</span>${esc(c.nombre)} · ${esc(c.servicio)}${nuevasFotos(c) ? ' 📷' : ''}${c.estado === 'realizada' ? ' ✔' : ''}${S.ubic[c.token] ? ' 📍' : ''}${c.domicilio ? `<span class="dom">🏠 ${esc(c.domicilio)}</span>` : ''}</button>`).join('')
         || `<div class="sem-vacia">${cerrado ? 'Sin atención' : 'Sin citas'}</div>`}
     </div>`;
   }
@@ -272,7 +280,9 @@ function pintarDia() {
       <div><span class="hora">${hora12(c.hora)} – ${hora12(fin)}</span>${et}</div>
       <div class="quien">${esc(c.nombre)}</div>
       <div class="det">${esc(c.servicio)}${c.precio ? ' · ' + colones(c.precio) : ''}${c.telefono ? ' · ' + esc(c.telefono) : ''}</div>
+      ${c.aDomicilio && !c.domicilio ? '<div class="det">🏠 A domicilio (sin dirección todavía)</div>' : ''}
       ${c.domicilio ? `<div class="det">🏠 ${esc(c.domicilio)} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.domicilio)}" target="_blank" rel="noopener">Ver mapa</a></div>` : ''}
+      ${S.ubic[c.token] ? `<div class="ubic-cita">📍 <strong>Ubicación de la clienta:</strong> ${enlacesUbic(S.ubic[c.token]).map(([n, h]) => `<a class="btn sec chico" target="_blank" rel="noopener" href="${esc(h)}">Abrir en ${n}</a>`).join(' ')}${S.ubic[c.token].referencias ? `<div class="det">Señas: ${esc(S.ubic[c.token].referencias)}</div>` : ''}</div>` : ''}
       ${c.notas ? `<div class="det">📝 ${esc(c.notas)}</div>` : ''}
       <div class="acciones">
         ${wa ? `<a class="btn verde chico" target="_blank" rel="noopener" href="${esc(wa)}">WhatsApp</a>` : ''}
@@ -298,8 +308,10 @@ $('#lista-dia').addEventListener('click', async (e) => {
   if (acc === 'enlace') copiar(enlaceCita(c));
   if (acc === 'fotos') abrirFotos(c);
   if (acc === 'eliminar') {
-    if (!confirm(`¿Eliminar la cita de ${c.nombre}? También se borran sus fotos.`)) return;
+    if (!confirm(`¿Eliminar la cita de ${c.nombre}? También se borran sus fotos y su ubicación.`)) return;
     try { await api('/api/fotos/' + c.token, { method: 'DELETE' }); } catch (err) { /* sigue */ }
+    try { await api('/api/ubicacion/' + c.token, { method: 'DELETE' }); } catch (err) { /* sigue */ }
+    delete S.ubic[c.token];
     S.citas = S.citas.filter((x) => x !== c); delete S.fotos[c.token];
     guardar(); pintarVista();
   }
@@ -360,6 +372,8 @@ function abrirCita(c) {
   $('#c-estado').value = c ? c.estado : 'pendiente';
   $('#c-notas').value = c ? c.notas || '' : '';
   $('#c-domicilio').value = c ? c.domicilio || '' : '';
+  $('#c-adom').checked = !!(c && (c.aDomicilio || c.domicilio));
+  mostrarDomicilio();
   if (c) { $('#c-dur').value = c.duracion; $('#c-precio').value = c.precio || ''; }
   else aplicarServicio();
   pintarHoras(c ? c.hora : '');
@@ -374,6 +388,8 @@ $('#c-servicio').addEventListener('change', () => { aplicarServicio(); pintarHor
 $('#c-fecha').addEventListener('change', () => pintarHoras());
 $('#c-dur').addEventListener('change', () => pintarHoras());
 $('#c-hora').addEventListener('change', avisoCita);
+function mostrarDomicilio() { $('#c-dom-box').classList.toggle('oculto', !$('#c-adom').checked); }
+$('#c-adom').addEventListener('change', () => { mostrarDomicilio(); if ($('#c-adom').checked) $('#c-domicilio').focus(); });
 $('#nueva-cita').addEventListener('click', () => abrirCita(null));
 $('#c-cancelar').addEventListener('click', () => $('#dlg-cita').close());
 
@@ -399,7 +415,8 @@ $('#form-cita').addEventListener('submit', (e) => {
     precio: +$('#c-precio').value || 0,
     estado: estadoC,
     notas: $('#c-notas').value.trim(),
-    domicilio: $('#c-domicilio').value.trim(),
+    aDomicilio: $('#c-adom').checked,
+    domicilio: $('#c-adom').checked ? $('#c-domicilio').value.trim() : '',
   };
   let c;
   if (previa) { Object.assign(previa, datos); c = previa; }

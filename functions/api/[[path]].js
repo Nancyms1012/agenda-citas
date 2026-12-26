@@ -10,6 +10,8 @@
 // Público (el token del enlace es la llave):
 //   GET    /api/cita/:token               -> datos mínimos de la cita
 //   POST   /api/cita/:token/fotos         -> { fotos:[dataURL jpeg], nota }
+//   POST   /api/cita/:token/ubicacion     -> { link } o { lat, lng }, + referencias
+// Privado extra: DELETE /api/ubicacion/:token
 
 const MAX_FOTOS = 8;
 const MAX_FOTO_CHARS = 900000; // ~650 KB en base64
@@ -61,6 +63,41 @@ async function conteoTodas(env) {
   return out;
 }
 
+// Ubicación enviada por la clienta: enlace de Waze/Google Maps/Apple Maps o coordenadas.
+const HOSTS_MAPA = /^(www\.)?(waze\.com|ul\.waze\.com|maps\.app\.goo\.gl|goo\.gl|maps\.google\.[a-z.]+|google\.[a-z.]+|maps\.apple\.com)$/i;
+function validarUbicacion(body) {
+  const out = { ts: Date.now() };
+  const lat = Number(body.lat), lng = Number(body.lng);
+  if (body.lat != null && body.lng != null) {
+    if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    out.lat = Math.round(lat * 1e6) / 1e6; out.lng = Math.round(lng * 1e6) / 1e6;
+  }
+  if (body.link) {
+    let u;
+    try { u = new URL(String(body.link).trim()); } catch { return null; }
+    if (u.protocol !== 'https:' || !HOSTS_MAPA.test(u.hostname)) return null;
+    if (/^(www\.)?google\./i.test(u.hostname) && !u.pathname.startsWith('/maps')) return null;
+    out.link = u.href.slice(0, 600);
+  }
+  if (out.lat == null && !out.link) return null;
+  out.referencias = limpiarTexto(body.referencias, 300);
+  return out;
+}
+
+async function todasUbicaciones(env) {
+  const out = {};
+  let cursor;
+  do {
+    const r = await env.AGENDA_KV.list({ prefix: 'ubic:', cursor });
+    for (const k of r.keys) {
+      const raw = await env.AGENDA_KV.get(k.name);
+      if (raw) out[k.name.slice(5)] = JSON.parse(raw);
+    }
+    cursor = r.list_complete ? undefined : r.cursor;
+  } while (cursor);
+  return out;
+}
+
 function limpiarTexto(v, max) {
   return String(v == null ? '' : v).slice(0, max);
 }
@@ -88,8 +125,10 @@ export async function onRequest({ request, env, params }) {
           fecha: cita.fecha,
           hora: cita.hora,
           estado: cita.estado,
+          aDomicilio: !!(cita.aDomicilio || cita.domicilio),
           fotos: await contarFotos(env, a),
           max: MAX_FOTOS,
+          ubicacion: JSON.parse((await env.AGENDA_KV.get('ubic:' + a)) || 'null'),
         });
       }
 
@@ -116,6 +155,15 @@ export async function onRequest({ request, env, params }) {
         }
         return J({ ok: true, fotos: actuales + lista.length });
       }
+      if (m === 'POST' && b === 'ubicacion') {
+        if (cita.estado === 'cancelada') return J({ error: 'Esta cita fue cancelada.' }, 409);
+        let body;
+        try { body = await request.json(); } catch { return J({ error: 'Datos inválidos.' }, 400); }
+        const u = validarUbicacion(body || {});
+        if (!u) return J({ error: 'Pegá un enlace de Waze o Google Maps, o usá tu ubicación actual.' }, 400);
+        await env.AGENDA_KV.put('ubic:' + a, JSON.stringify(u));
+        return J({ ok: true, ubicacion: u });
+      }
       return J({ error: 'No encontrado.' }, 404);
     }
 
@@ -126,8 +174,9 @@ export async function onRequest({ request, env, params }) {
       if (m === 'GET') {
         const doc = await leerDoc(env);
         const fotos = await conteoTodas(env);
-        if (!doc) return J({ vacio: true, rev: 0, fotos });
-        return J({ rev: doc.rev || 0, config: doc.config, citas: doc.citas || [], fotos });
+        const ubicaciones = await todasUbicaciones(env);
+        if (!doc) return J({ vacio: true, rev: 0, fotos, ubicaciones });
+        return J({ rev: doc.rev || 0, config: doc.config, citas: doc.citas || [], fotos, ubicaciones });
       }
       if (m === 'PUT') {
         let body;
@@ -179,6 +228,11 @@ export async function onRequest({ request, env, params }) {
         } while (cursor);
         return J({ ok: true });
       }
+    }
+
+    if (recurso === 'ubicacion' && RE_TOKEN.test(a || '') && m === 'DELETE') {
+      await env.AGENDA_KV.delete('ubic:' + a);
+      return J({ ok: true });
     }
 
     return J({ error: 'No encontrado.' }, 404);

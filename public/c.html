@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Tu cita</title>
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <div class="cliente-cab"><h1 id="negocio">💅</h1></div>
@@ -17,6 +17,23 @@
     <div class="tarjeta">
       <h2 id="saludo"></h2>
       <div class="datos-cita" id="datos"></div>
+    </div>
+
+    <div class="tarjeta oculto" id="bloque-ubic">
+      <h2>📍 Tu ubicación</h2>
+      <p class="nota">Tu cita es a domicilio: compartí dónde vivís. Podés usar tu ubicación actual o pegar un enlace de Waze o Google Maps.</p>
+      <div id="ubic-actual" class="ubic-actual oculto"></div>
+      <button class="btn sec" id="ubic-gps" type="button">📍 Usar mi ubicación actual</button>
+      <label for="ubic-link">O pegá el enlace de Waze o Google Maps</label>
+      <input type="url" id="ubic-link" inputmode="url" placeholder="https://waze.com/ul/... o https://maps.app.goo.gl/...">
+      <details class="ayuda"><summary>¿Cómo copio el enlace?</summary>
+        <p><strong>Waze:</strong> buscá tu casa, tocá el lugar, luego <em>Compartir</em> y <em>Copiar</em>.</p>
+        <p><strong>Google Maps:</strong> mantené presionado el punto de tu casa, tocá <em>Compartir</em> y <em>Copiar enlace</em>.</p>
+      </details>
+      <label for="ubic-ref">Señas (opcional)</label>
+      <textarea id="ubic-ref" maxlength="300" rows="2" placeholder="Ej: casa verde de dos pisos, portón negro"></textarea>
+      <p id="ubic-msg" class="error"></p>
+      <button class="btn" id="ubic-enviar" type="button">Enviar ubicación</button>
     </div>
 
     <div class="tarjeta" id="bloque-fotos">
@@ -33,6 +50,6 @@
     </div>
   </div>
 </main>
-<script src="c.js?v=1"></script>
+<script src="c.js?v=3"></script>
 </body>
 </html>
