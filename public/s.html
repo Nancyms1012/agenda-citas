@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pedí tu cita</title>
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 <div id="banner" class="banner"></div>
@@ -36,13 +36,32 @@
     </div>
 
     <div class="tarjeta">
+      <h2>📷 Fotos de referencia (opcional)</h2>
+      <p class="nota" id="fotos-info">Subí fotos de lo que te gustaría (estilos, diseños o ejemplos).</p>
+      <input type="file" id="archivos" accept="image/*" multiple class="oculto">
+      <button class="btn sec chico" id="elegir" type="button">Elegir fotos</button>
+      <div class="fotos-grid" id="previas"></div>
+    </div>
+
+    <div class="tarjeta">
       <label class="check-linea" style="margin-top:0"><input type="checkbox" id="s-adom"> Quiero el servicio a domicilio</label>
       <div id="s-dom-box" class="oculto">
         <label for="s-domicilio">Dirección</label>
         <textarea id="s-domicilio" rows="2" maxlength="300" placeholder="Ej: Heredia, San Pablo, 200 m norte de la iglesia"></textarea>
+        <label>Ubicación (opcional)</label>
+        <p class="nota" id="ubic-estado">Ayuda a llegar más fácil.</p>
+        <button class="btn sec chico" id="ubic-gps" type="button">📍 Usar mi ubicación actual</button>
+        <label for="ubic-link">O pegá el enlace de Waze o Google Maps</label>
+        <input type="url" id="ubic-link" inputmode="url" placeholder="https://waze.com/ul/... o https://maps.app.goo.gl/...">
+        <details class="ayuda"><summary>¿Cómo copio el enlace?</summary>
+          <p><strong>Waze:</strong> buscá tu casa, tocá el lugar, luego <em>Compartir</em> y <em>Copiar</em>.</p>
+          <p><strong>Google Maps:</strong> mantené presionado el punto de tu casa, tocá <em>Compartir</em> y <em>Copiar enlace</em>.</p>
+        </details>
+        <label for="ubic-ref">Señas (opcional)</label>
+        <input type="text" id="ubic-ref" maxlength="300" placeholder="Ej: casa verde de dos pisos, portón negro">
       </div>
       <label for="s-notas">Comentario (opcional)</label>
-      <textarea id="s-notas" maxlength="500" placeholder="Ej: quiero uñas en gel color nude"></textarea>
+      <textarea id="s-notas" maxlength="500" placeholder="Contanos lo que te gustaría"></textarea>
       <!-- Campo trampa para robots: las personas no lo ven -->
       <input type="text" id="s-sitio" name="sitio" tabindex="-1" autocomplete="off" class="trampa" aria-hidden="true">
       <p id="msg" class="error"></p>
@@ -56,7 +75,7 @@
     <p class="nota">La cita queda agendada cuando te confirmemos.</p>
   </div>
 </main>
-<script src="banner.js?v=2"></script>
-<script src="s.js?v=2"></script>
+<script src="banner.js?v=4"></script>
+<script src="s.js?v=3"></script>
 </body>
 </html>

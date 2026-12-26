@@ -1,12 +1,13 @@
 'use strict';
-/* Agenda de Citas - panel de la manicurista / prestadora de servicios */
+/* Agenda de Citas - panel de la persona que brinda el servicio */
 
 const $ = (s) => document.querySelector(s);
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const DIAS_CAB = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const ORDEN_SEMANA = [1, 2, 3, 4, 5, 6, 0];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const PLANTILLA = 'Hola {nombre} 💅 Te confirmo tu cita de {servicio} el {fecha} a las {hora}. Si querés, podés subir fotos de los diseños que te gustan en este enlace: {enlace}';
+const PLANTILLA = 'Hola {nombre}, te confirmo tu cita de {servicio} el {fecha} a las {hora}. En este enlace podés ver tu cita y subir fotos de referencia: {enlace}';
+const PLANTILLA_VIEJA = 'Hola {nombre} 💅 Te confirmo tu cita de {servicio} el {fecha} a las {hora}. Si querés, podés subir fotos de los diseños que te gustan en este enlace: {enlace}';
 
 let S = { rev: 0, config: null, citas: [], fotos: {}, ubic: {}, sol: [] };
 let solPendiente = null; // solicitud que se está convirtiendo en cita
@@ -79,6 +80,7 @@ function normalizarConfig() {
   for (let i = 0; i < 7; i++) c.horario[i] = Object.assign({}, d.horario[i], c.horario[i] || {});
   c.servicios = Array.isArray(c.servicios) ? c.servicios : d.servicios;
   c.plantilla = c.plantilla || PLANTILLA;
+  if (c.plantilla === PLANTILLA_VIEJA) c.plantilla = PLANTILLA; // la anterior traía el ícono de uñas
   c.perfil = c.perfil || {};
   if (c.solicitudesActivas === undefined) c.solicitudesActivas = true;
   S.config = c;
@@ -155,7 +157,7 @@ document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('
 
 function pintarTodo() {
   document.title = S.config.negocio;
-  $('#titulo-negocio').textContent = '💅 ' + S.config.negocio;
+  $('#titulo-negocio').textContent = S.config.negocio;
   pintarVista(); pintarServicios(); pintarAjustes(); pintarSolicitudes();
 }
 
@@ -430,7 +432,7 @@ $('#form-cita').addEventListener('submit', (e) => {
   $('#dlg-cita').close();
   diaSel = fecha; const d = fechaDe(fecha); mes = new Date(d.getFullYear(), d.getMonth(), 1);
   guardar(); pintarVista();
-  if (solId) borrarSolicitud(solId, true);
+  if (solId) convertirSolicitud(solId, c);
   if (!previa) mostrarListo(c);
 });
 
@@ -455,7 +457,7 @@ async function abrirFotos(c) {
     localStorage.setItem('agenda_vistas', JSON.stringify(vistas));
     const nota = (j.fotos.find((f) => f.nota) || {}).nota;
     $('#fotos-nota').textContent = j.fotos.length ? (nota ? `Nota de la clienta: ${nota}` : 'Tocá una foto para verla grande.') : 'Todavía no ha subido fotos.';
-    $('#fotos-grid').innerHTML = j.fotos.map((f) => `<div class="f"><img src="${f.data}" alt="Diseño" data-id="${esc(f.id)}"><button class="x" data-del="${esc(f.id)}" aria-label="Borrar">✕</button></div>`).join('');
+    $('#fotos-grid').innerHTML = j.fotos.map((f) => `<div class="f"><img src="${f.data}" alt="Foto de referencia" data-id="${esc(f.id)}"><button class="x" data-del="${esc(f.id)}" aria-label="Borrar">✕</button></div>`).join('');
     $('#fotos-grid').dataset.token = c.token;
     pintarVista();
   } catch (e) { $('#fotos-nota').textContent = e.message; }
@@ -590,7 +592,9 @@ function pintarSolicitudes() {
       <div class="quien">${esc(s.nombre)}</div>
       <div class="det">${esc(s.servicio)} · ${esc(s.telefono)} · recibida ${esc(recibida)}</div>
       ${s.aDomicilio ? `<div class="det">🏠 A domicilio${s.domicilio ? ': ' + esc(s.domicilio) : ''}</div>` : ''}
+      ${s.ubicacion ? `<div class="ubic-cita">📍 ${enlacesUbic(s.ubicacion).map(([n, h]) => `<a class="btn sec chico" target="_blank" rel="noopener" href="${esc(h)}">Abrir en ${n}</a>`).join(' ')}${s.ubicacion.referencias ? `<div class="det">Señas: ${esc(s.ubicacion.referencias)}</div>` : ''}</div>` : ''}
       ${s.notas ? `<div class="det">📝 ${esc(s.notas)}</div>` : ''}
+      ${s.fotos ? `<button class="btn sec chico" data-acc="fotos" style="margin-top:.4rem">📷 Ver fotos (${s.fotos})</button>` : ''}
       <div style="margin-top:.4rem">${ops}</div>
       <div class="acciones">
         ${telWa(s.telefono) ? `<a class="btn verde chico" href="${esc(waSolicitud(s))}">WhatsApp</a>` : ''}
@@ -600,7 +604,7 @@ function pintarSolicitudes() {
   }).join('');
 }
 function waSolicitud(s) {
-  const txt = `Hola ${s.nombre.split(' ')[0]} 💅 Recibí tu solicitud de cita de ${s.servicio}. `;
+  const txt = `Hola ${s.nombre.split(' ')[0]}, recibí tu solicitud de cita de ${s.servicio}. `;
   return `whatsapp://send?phone=${telWa(s.telefono)}&text=${encodeURIComponent(txt)}`;
 }
 function agendarSolicitud(s, i) {
@@ -618,6 +622,26 @@ function agendarSolicitud(s, i) {
   pintarHoras(o.hora);
   solPendiente = s.id; // al guardar la cita, la solicitud se quita de la lista
 }
+async function convertirSolicitud(id, c) {
+  try {
+    const r = await api(`/api/solicitudes/${encodeURIComponent(id)}/convertir`, { method: 'POST', body: { token: c.token } });
+    if (r.fotos) S.fotos[c.token] = (S.fotos[c.token] || 0) + r.fotos; // quedan marcadas como nuevas
+    if (r.ubicacion) S.ubic[c.token] = r.ubicacion;
+    S.sol = S.sol.filter((x) => x.id !== id);
+    pintarSolicitudes(); pintarVista();
+  } catch (e) { toast('La cita se guardó, pero no se pudieron pasar las fotos: ' + e.message, true); }
+}
+async function verFotosSolicitud(s) {
+  $('#fotos-titulo').textContent = `Fotos de ${s.nombre}`;
+  $('#fotos-nota').textContent = 'Cargando…';
+  $('#fotos-grid').innerHTML = ''; $('#fotos-grid').dataset.token = '';
+  $('#dlg-fotos').showModal();
+  try {
+    const j = await api(`/api/solicitudes/${encodeURIComponent(s.id)}/fotos`);
+    $('#fotos-nota').textContent = 'Al agendar la solicitud, estas fotos pasan a la cita. Tocá una para verla grande.';
+    $('#fotos-grid').innerHTML = j.fotos.map((f) => `<div class="f"><img src="${f.data}" alt="Foto de referencia"></div>`).join('');
+  } catch (e) { $('#fotos-nota').textContent = e.message; }
+}
 async function borrarSolicitud(id, silencioso) {
   try {
     await api('/api/solicitudes/' + encodeURIComponent(id), { method: 'DELETE' });
@@ -631,7 +655,8 @@ $('#lista-sol').addEventListener('click', (e) => {
   const s = S.sol.find((x) => x.id === b.closest('.sol').dataset.id);
   if (!s) return;
   if (b.dataset.acc === 'agendar') agendarSolicitud(s, +b.dataset.op);
-  if (b.dataset.acc === 'descartar' && confirm(`¿Descartar la solicitud de ${s.nombre}?`)) borrarSolicitud(s.id);
+  if (b.dataset.acc === 'fotos') verFotosSolicitud(s);
+  if (b.dataset.acc === 'descartar' && confirm(`¿Descartar la solicitud de ${s.nombre}? También se borran sus fotos.`)) borrarSolicitud(s.id);
 });
 $('#pub-copiar').addEventListener('click', () => copiar(enlacePublico()));
 $('#sol-recargar').addEventListener('click', async () => {
@@ -639,26 +664,34 @@ $('#sol-recargar').addEventListener('click', async () => {
 });
 
 /* ---------- página pública y banner ---------- */
-const CAMPOS_PERFIL = { 'pf-titulo': 'titulo', 'pf-subtitulo': 'subtitulo', 'pf-tel': 'telefono', 'pf-ig': 'instagram', 'pf-zona': 'zona', 'pf-color': 'color' };
+const CAMPOS_PERFIL = { 'pf-titulo': 'titulo', 'pf-subtitulo': 'subtitulo', 'pf-tel': 'telefono', 'pf-ig': 'instagram', 'pf-zona': 'zona',
+  'pf-color': 'color', 'pf-colorTexto': 'colorTexto', 'pf-fondo': 'fondo', 'pf-tarjeta': 'tarjeta', 'pf-letras': 'letras', 'pf-acento': 'acento' };
+const COLORES = ['color', 'colorTexto', 'fondo', 'tarjeta', 'letras', 'acento'];
+function pintarPrevia() { pintarBanner($('#prev-banner'), perfilVista()); aplicarTema($('#prev-pagina'), S.config.perfil); }
 function perfilVista() { return Object.assign({ negocio: S.config.negocio }, S.config.perfil); }
 function pintarPerfil() {
   const p = S.config.perfil;
-  for (const [id, k] of Object.entries(CAMPOS_PERFIL)) $('#' + id).value = p[k] || (k === 'color' ? '#d6336c' : '');
+  const t = tema(p);
+  for (const [id, k] of Object.entries(CAMPOS_PERFIL)) $('#' + id).value = COLORES.includes(k) ? t[k] : p[k] || '';
   $('#pf-activas').checked = S.config.solicitudesActivas !== false;
   $('#pf-foto-img').classList.toggle('oculto', !p.foto);
   $('#pf-foto-quitar').classList.toggle('oculto', !p.foto);
   if (p.foto) $('#pf-foto-img').src = p.foto;
-  pintarBanner($('#prev-banner'), perfilVista());
+  pintarPrevia();
 }
 for (const [id, k] of Object.entries(CAMPOS_PERFIL)) {
-  $('#' + id).addEventListener('input', (e) => { S.config.perfil[k] = e.target.value.trim(); pintarBanner($('#prev-banner'), perfilVista()); });
+  $('#' + id).addEventListener('input', (e) => { S.config.perfil[k] = e.target.value.trim(); pintarPrevia(); });
   $('#' + id).addEventListener('change', (e) => {
     let v = e.target.value.trim();
     if (k === 'instagram') { v = v.replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?].*$/, ''); e.target.value = v ? '@' + v : ''; }
-    S.config.perfil[k] = v; guardar(); pintarBanner($('#prev-banner'), perfilVista());
+    S.config.perfil[k] = v; guardar(); pintarPrevia();
   });
 }
 $('#pf-activas').addEventListener('change', (e) => { S.config.solicitudesActivas = e.target.checked; guardar(); pintarSolicitudes(); });
+$('#pf-reset').addEventListener('click', () => {
+  COLORES.forEach((k) => delete S.config.perfil[k]);
+  guardar(); pintarPerfil();
+});
 $('#pf-foto-btn').addEventListener('click', () => $('#pf-foto').click());
 $('#pf-foto-quitar').addEventListener('click', () => { delete S.config.perfil.foto; guardar(); pintarPerfil(); });
 $('#pf-foto').addEventListener('change', async (e) => {

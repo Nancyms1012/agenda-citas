@@ -17,6 +17,10 @@ App para agendar citas de una manicurista (o cualquier persona que brinde servic
 **Página para pedir cita** (`/s.html`, pública)
 - Banner personalizable (nombre de quien atiende, descripción, teléfono, Instagram, zona, color y foto).
 - La clienta propone hasta 3 fechas y horas; solo ve horas libres. La solicitud aparece en la pestaña Solicitudes, donde se agenda con un toque.
+- También puede mandar fotos de referencia (máx 5) y, si es a domicilio, dirección y ubicación (GPS, Waze o Maps). Al agendar, todo pasa a la cita.
+- Colores de la página configurables en Ajustes (banner, fondo, recuadros, letras y botones).
+
+**Web app**: en iPhone, abrir el panel en Safari > Compartir > Agregar a pantalla de inicio.
 
 **Página de la clienta** (`/c.html?t=<token>`)
 - Cada cita tiene un enlace único e imposible de adivinar (24 caracteres hexadecimales).

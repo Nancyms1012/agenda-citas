@@ -1,5 +1,5 @@
 'use strict';
-/* Página de la clienta: ve su cita y sube fotos de diseños */
+/* Página de la clienta: ve su cita y sube fotos de referencia */
 
 const $ = (s) => document.querySelector(s);
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -18,7 +18,7 @@ function error(msg) {
 }
 
 async function cargar() {
-  if (!/^[a-f0-9]{24}$/.test(token)) return error('Este enlace no es válido. Pedile uno nuevo a tu manicurista.');
+  if (!/^[a-f0-9]{24}$/.test(token)) return error('Este enlace no es válido. Pedí uno nuevo a quien te atiende.');
   try {
     const r = await fetch('/api/cita/' + token, { cache: 'no-store' });
     const j = await r.json();
@@ -119,7 +119,7 @@ $('#enviar').addEventListener('click', async () => {
     if (!r.ok) throw new Error(j.error || 'No se pudieron enviar las fotos.');
     pend = []; $('#nota').value = '';
     await cargar();
-    $('#msg').className = 'nota'; $('#msg').textContent = '✅ ¡Fotos enviadas! Tu manicurista ya puede verlas.';
+    $('#msg').className = 'nota'; $('#msg').textContent = '✅ ¡Fotos enviadas! Ya las pueden ver.';
   } catch (e) {
     $('#msg').className = 'error'; $('#msg').textContent = e.message;
     $('#enviar').disabled = pend.length === 0;

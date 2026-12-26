@@ -15,7 +15,9 @@
 //   GET    /api/feed/:caltoken.ics        -> calendario de suscripción de la prestadora (token secreto)
 //   GET    /api/publico                   -> banner, servicios, horario y horas ocupadas (sin datos de clientas)
 //   POST   /api/solicitud                 -> { nombre, telefono, servicioId, opciones:[{fecha,hora}] (máx 3), aDomicilio, domicilio, notas }
-// Privado extra: GET /api/solicitudes, DELETE /api/solicitudes/:id, DELETE /api/ubicacion/:token, GET /api/calendario, POST /api/calendario/regenerar
+//          (+ fotos:[dataURL jpeg] máx 5, ubicacion:{link}|{lat,lng}+referencias si es a domicilio)
+// Privado extra: GET /api/solicitudes, GET /api/solicitudes/:id/fotos, DELETE /api/solicitudes/:id,
+//   POST /api/solicitudes/:id/convertir {token} (mueve fotos y ubicación a la cita), DELETE /api/ubicacion/:token, GET /api/calendario, POST /api/calendario/regenerar
 
 const MAX_FOTOS = 8;
 const MAX_FOTO_CHARS = 900000; // ~650 KB en base64
@@ -175,6 +177,7 @@ async function tokenCalendario(env, nuevo) {
 const MAX_OPCIONES = 3;
 const DIAS_MAX = 120;            // hasta cuántos días adelante se puede pedir
 const MAX_SOLICITUDES = 60;      // tope de solicitudes pendientes (evita abuso)
+const MAX_FOTOS_SOL = 5;         // fotos que se pueden mandar junto con la solicitud
 const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const RE_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const RE_SOL_ID = /^[0-9]{10,15}-[a-z0-9]{4,10}$/;
@@ -185,7 +188,8 @@ function hoyCR(sumarDias) { // fecha AAAA-MM-DD en Costa Rica (UTC-6)
 function perfilPublico(config) {
   const c = config || {};
   const p = c.perfil || {};
-  const color = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#d6336c';
+  const hex = (v, def) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : def);
+  const color = hex(p.color, '#d6336c');
   const foto = typeof p.foto === 'string' && p.foto.startsWith('data:image/jpeg;base64,') && p.foto.length < 300000 ? p.foto : '';
   const ig = String(p.instagram || '').replace(/^@/, '').trim();
   return {
@@ -196,6 +200,12 @@ function perfilPublico(config) {
     instagram: /^[A-Za-z0-9._]{1,30}$/.test(ig) ? ig : '',
     zona: limpiarTexto(p.zona, 120),
     color, foto,
+    // Tema de las páginas públicas
+    colorTexto: hex(p.colorTexto, '#ffffff'),   // letras del banner
+    fondo: hex(p.fondo, '#fff8fa'),             // fondo de la página
+    tarjeta: hex(p.tarjeta, '#ffffff'),         // fondo de los recuadros
+    letras: hex(p.letras, '#2b2430'),           // letras de la página
+    acento: hex(p.acento, color),               // botones
   };
 }
 async function listarSolicitudes(env) {
@@ -209,7 +219,23 @@ async function listarSolicitudes(env) {
     }
     cursor = r.list_complete ? undefined : r.cursor;
   } while (cursor);
+  const fotos = {};
+  for (const k of await listarClaves(env, 'fsol:')) { const id = k.split(':')[1]; fotos[id] = (fotos[id] || 0) + 1; }
+  out.forEach((x) => { x.fotos = fotos[x.id] || 0; });
   return out.sort((x, y) => x.ts - y.ts);
+}
+async function listarClaves(env, prefix) {
+  const out = [];
+  let cursor;
+  do {
+    const r = await env.AGENDA_KV.list({ prefix, cursor });
+    for (const k of r.keys) out.push(k.name);
+    cursor = r.list_complete ? undefined : r.cursor;
+  } while (cursor);
+  return out;
+}
+function fotoValida(f) {
+  return typeof f === 'string' && f.startsWith('data:image/jpeg;base64,') && f.length <= MAX_FOTO_CHARS;
 }
 async function contarSolicitudes(env) {
   let n = 0, cursor;
@@ -317,7 +343,7 @@ export async function onRequest({ request, env, params }) {
         // Solo horas ocupadas, sin datos de las clientas.
         ocupados: (doc.citas || []).filter((c) => c.estado !== 'cancelada' && c.fecha >= desde && c.fecha <= hasta)
           .map((c) => ({ fecha: c.fecha, hora: c.hora, duracion: +c.duracion || 60 })),
-        hoy: desde, hasta, maxOpciones: MAX_OPCIONES,
+        hoy: desde, hasta, maxOpciones: MAX_OPCIONES, maxFotos: MAX_FOTOS_SOL,
       });
     }
 
@@ -342,6 +368,14 @@ export async function onRequest({ request, env, params }) {
         if (!opciones.some((x) => x.fecha === o.fecha && x.hora === o.hora)) opciones.push({ fecha: o.fecha, hora: o.hora });
       }
       if (!opciones.length) return J({ error: 'Elegí al menos una fecha y hora.' }, 400);
+      const fotos = Array.isArray(body.fotos) ? body.fotos : [];
+      if (fotos.length > MAX_FOTOS_SOL) return J({ error: `Máximo ${MAX_FOTOS_SOL} fotos.` }, 400);
+      if (!fotos.every(fotoValida)) return J({ error: 'Una de las fotos no es válida o es muy pesada.' }, 400);
+      let ubicacion = null;
+      if (body.aDomicilio && body.ubicacion && (body.ubicacion.link || body.ubicacion.lat != null)) {
+        ubicacion = validarUbicacion(body.ubicacion);
+        if (!ubicacion) return J({ error: 'La ubicación no es válida. Pegá un enlace de Waze o Google Maps, o usá tu ubicación actual.' }, 400);
+      }
       if ((await contarSolicitudes(env)) >= MAX_SOLICITUDES)
         return J({ error: 'En este momento hay muchas solicitudes pendientes. Escribí por WhatsApp, por favor.' }, 429);
       const ts = Date.now();
@@ -354,7 +388,13 @@ export async function onRequest({ request, env, params }) {
         aDomicilio: !!body.aDomicilio,
         domicilio: body.aDomicilio ? limpiarTexto(body.domicilio, 300).trim() : '',
         notas: limpiarTexto(body.notas, 500).trim(),
+        ubicacion,
       };
+      let i = 0;
+      for (const f of fotos) {
+        await env.AGENDA_KV.put(`fsol:${id}:${ts + i}-${Math.random().toString(36).slice(2, 8)}`, JSON.stringify({ data: f, nota: sol.notas, ts: ts + i }));
+        i++;
+      }
       await env.AGENDA_KV.put('sol:' + id, JSON.stringify(sol));
       return J({ ok: true });
     }
@@ -454,7 +494,37 @@ export async function onRequest({ request, env, params }) {
 
     if (recurso === 'solicitudes') {
       if (m === 'GET' && !a) return J({ solicitudes: await listarSolicitudes(env) });
-      if (m === 'DELETE' && RE_SOL_ID.test(a || '')) { await env.AGENDA_KV.delete('sol:' + a); return J({ ok: true }); }
+      if (m === 'GET' && RE_SOL_ID.test(a || '') && b === 'fotos') {
+        const fotos = [];
+        for (const k of await listarClaves(env, `fsol:${a}:`)) {
+          const raw = await env.AGENDA_KV.get(k);
+          if (raw) { const v = JSON.parse(raw); fotos.push({ id: k.split(':')[2], data: v.data, nota: v.nota || '', ts: v.ts }); }
+        }
+        return J({ fotos });
+      }
+      if (m === 'DELETE' && RE_SOL_ID.test(a || '') && !b) {
+        for (const k of await listarClaves(env, `fsol:${a}:`)) await env.AGENDA_KV.delete(k);
+        await env.AGENDA_KV.delete('sol:' + a);
+        return J({ ok: true });
+      }
+      // Al agendar: las fotos y la ubicación pasan a la cita nueva
+      if (m === 'POST' && RE_SOL_ID.test(a || '') && b === 'convertir') {
+        let body;
+        try { body = await request.json(); } catch { return J({ error: 'Datos inválidos.' }, 400); }
+        const token = body && body.token;
+        if (!RE_TOKEN.test(token || '')) return J({ error: 'Token inválido.' }, 400);
+        const raw = await env.AGENDA_KV.get('sol:' + a);
+        const sol = raw ? JSON.parse(raw) : null;
+        let movidas = 0;
+        for (const k of await listarClaves(env, `fsol:${a}:`)) {
+          const v = await env.AGENDA_KV.get(k);
+          if (v) { await env.AGENDA_KV.put(`foto:${token}:${k.split(':')[2]}`, v); movidas++; }
+          await env.AGENDA_KV.delete(k);
+        }
+        if (sol && sol.ubicacion) await env.AGENDA_KV.put('ubic:' + token, JSON.stringify(sol.ubicacion));
+        await env.AGENDA_KV.delete('sol:' + a);
+        return J({ ok: true, fotos: movidas, ubicacion: sol ? sol.ubicacion || null : null });
+      }
     }
 
     if (recurso === 'calendario') {

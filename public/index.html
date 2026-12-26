@@ -4,15 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#d6336c">
+<link rel="manifest" href="manifest.webmanifest">
+<!-- iPhone: "Agregar a pantalla de inicio" la abre como app, sin barras de Safari -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agenda">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Agenda de Citas</title>
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 
 <!-- Login -->
 <div id="login" class="centro oculto">
   <div class="tarjeta">
-    <h1>💅 Agenda de Citas</h1>
+    <h1>Agenda de Citas</h1>
     <p class="nota">Ingresá tu clave para ver la agenda.</p>
     <form id="form-login">
       <input type="password" id="clave" placeholder="Clave" autocomplete="current-password" required>
@@ -31,7 +40,7 @@
   <nav class="tabs">
     <button data-vista="calendario" class="activa">📅 Calendario</button>
     <button data-vista="solicitudes">📥 Solicitudes<span class="badge oculto" id="sol-badge"></span></button>
-    <button data-vista="servicios">💅 Servicios</button>
+    <button data-vista="servicios">🗂️ Servicios</button>
     <button data-vista="ajustes">⚙️ Ajustes</button>
   </nav>
 
@@ -123,17 +132,16 @@
         <label for="pf-titulo">Nombre de quien atiende</label>
         <input type="text" id="pf-titulo" maxlength="80" placeholder="Ej: Ana Mora">
         <label for="pf-subtitulo">Descripción corta</label>
-        <input type="text" id="pf-subtitulo" maxlength="160" placeholder="Ej: Manicure, pedicure y uñas acrílicas">
+        <input type="text" id="pf-subtitulo" maxlength="160" placeholder="Ej: los servicios que ofrecés">
         <div class="dos">
           <div><label for="pf-tel">Teléfono / WhatsApp</label><input type="tel" id="pf-tel" maxlength="20" placeholder="8888-8888"></div>
           <div><label for="pf-ig">Instagram</label><input type="text" id="pf-ig" maxlength="100" placeholder="@usuario" autocapitalize="off"></div>
         </div>
         <label for="pf-zona">Zona o dirección</label>
         <input type="text" id="pf-zona" maxlength="120" placeholder="Ej: San Pablo de Heredia">
-        <div class="dos">
-          <div><label for="pf-color">Color del banner</label><input type="color" id="pf-color"></div>
+        <label>Foto o logo</label>
+        <div>
           <div>
-            <label>Foto o logo</label>
             <div class="foto-fila">
               <img id="pf-foto-img" class="oculto" alt="">
               <button type="button" class="btn sec chico" id="pf-foto-btn">Elegir</button>
@@ -142,8 +150,26 @@
             </div>
           </div>
         </div>
+        <h3 style="margin-top:1rem">Colores</h3>
+        <div class="colores">
+          <label>Fondo del banner <input type="color" id="pf-color"></label>
+          <label>Letras del banner <input type="color" id="pf-colorTexto"></label>
+          <label>Fondo de la página <input type="color" id="pf-fondo"></label>
+          <label>Fondo de los recuadros <input type="color" id="pf-tarjeta"></label>
+          <label>Letras de la página <input type="color" id="pf-letras"></label>
+          <label>Botones <input type="color" id="pf-acento"></label>
+        </div>
+        <button type="button" class="btn sec chico" id="pf-reset" style="margin-top:.5rem">Restablecer colores</button>
         <label>Vista previa</label>
-        <div id="prev-banner"></div>
+        <div id="prev-pagina">
+          <div id="prev-banner"></div>
+          <div class="tarjeta">
+            <h2>Pedí tu cita</h2>
+            <p class="nota">Así se ven los textos y botones de tu página.</p>
+            <input type="text" value="Nombre de la clienta" readonly tabindex="-1">
+            <div class="fila" style="margin-top:.6rem"><span class="btn">Enviar</span><span class="btn sec">Elegir fotos</span></div>
+          </div>
+        </div>
       </div>
       <div class="tarjeta">
         <h2>Horario de atención</h2>
@@ -239,7 +265,7 @@
 <!-- Diálogo: cita guardada -->
 <dialog id="dlg-listo">
   <h2>✅ Cita guardada</h2>
-  <p class="nota">Mandale a la clienta el mensaje con el enlace para que suba las fotos de los diseños.</p>
+  <p class="nota">Mandale a la clienta el mensaje con el enlace para que vea su cita y suba fotos de referencia.</p>
   <div class="fila" style="justify-content:flex-end">
     <button class="btn sec" id="listo-cerrar">Ahora no</button>
     <a class="btn verde" id="listo-wa">Enviar por WhatsApp</a>
@@ -254,7 +280,7 @@
   <div class="fila" style="justify-content:flex-end"><button class="btn sec" id="fotos-cerrar">Cerrar</button></div>
 </dialog>
 
-<script src="banner.js?v=2"></script>
-<script src="app.js?v=11"></script>
+<script src="banner.js?v=4"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

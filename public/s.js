@@ -6,6 +6,8 @@ const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', '
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 let P = null; // datos públicos
 let numOpciones = 1;
+let fotos = [];      // dataURL JPEG ya reducidas
+let coords = null;   // { lat, lng } del GPS
 
 function aMin(h) { const [a, b] = h.split(':').map(Number); return a * 60 + b; }
 function deMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }
@@ -33,8 +35,9 @@ async function cargar() {
 
   const sel = $('#s-servicio');
   P.servicios.forEach((s) => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.nombre; sel.appendChild(o); });
-  const otro = document.createElement('option'); otro.value = ''; otro.textContent = 'Otro / no estoy segura'; sel.appendChild(otro);
+  const otro = document.createElement('option'); otro.value = ''; otro.textContent = 'Otro / no sé'; sel.appendChild(otro);
   $('#form').classList.remove('oculto');
+  $('#fotos-info').textContent += ` Máximo ${P.maxFotos || 5}.`;
   pintarOpciones();
 }
 
@@ -117,6 +120,8 @@ $('#form').addEventListener('submit', async (e) => {
   const opciones = leerOpciones().filter((o) => o.fecha && o.hora);
   if (!opciones.length) { msg.textContent = 'Elegí al menos una fecha y hora.'; return; }
   const incompletas = leerOpciones().some((o) => o.fecha && !o.hora);
+  const link = $('#ubic-link').value.trim();
+  if ($('#s-adom').checked && link && !/https:\/\/\S+/.test(link)) { msg.textContent = 'El enlace de ubicación debe empezar con https://'; return; }
   if (incompletas && !confirm('Una de las opciones tiene fecha pero no hora y no se va a enviar. ¿Seguir?')) return;
   $('#enviar').disabled = true; $('#enviar').textContent = 'Enviando…';
   try {
@@ -126,6 +131,7 @@ $('#form').addEventListener('submit', async (e) => {
         nombre, telefono, servicioId: $('#s-servicio').value, opciones,
         aDomicilio: $('#s-adom').checked, domicilio: $('#s-domicilio').value.trim(),
         notas: $('#s-notas').value.trim(), sitio: $('#s-sitio').value,
+        fotos, ubicacion: ubicacionElegida(),
       }),
     });
     const j = await r.json();
@@ -140,6 +146,79 @@ $('#form').addEventListener('submit', async (e) => {
     msg.textContent = err.message;
     $('#enviar').disabled = false; $('#enviar').textContent = 'Enviar solicitud';
   }
+});
+
+/* ---------- fotos ---------- */
+function reducir(file, max, calidad) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', calidad));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('No se pudo leer una de las imágenes.')); };
+    img.src = url;
+  });
+}
+function pintarPrevias() {
+  const g = $('#previas'); g.textContent = '';
+  fotos.forEach((d, i) => {
+    const f = document.createElement('div'); f.className = 'f';
+    const im = document.createElement('img'); im.src = d; im.alt = 'Foto ' + (i + 1);
+    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Quitar foto');
+    x.addEventListener('click', () => { fotos.splice(i, 1); pintarPrevias(); });
+    f.appendChild(im); f.appendChild(x); g.appendChild(f);
+  });
+  $('#elegir').disabled = fotos.length >= (P.maxFotos || 5);
+}
+$('#elegir').addEventListener('click', () => $('#archivos').click());
+$('#archivos').addEventListener('change', async (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  const cupo = (P.maxFotos || 5) - fotos.length;
+  if (files.length > cupo) toastMsg(`Solo caben ${cupo} foto(s) más; se tomaron las primeras.`);
+  $('#elegir').disabled = true;
+  try {
+    for (const f of files.slice(0, Math.max(cupo, 0))) {
+      let d = await reducir(f, 1280, 0.8);
+      if (d.length > 800000) d = await reducir(f, 1000, 0.6);
+      fotos.push(d);
+    }
+  } catch (err) { toastMsg(err.message); }
+  pintarPrevias();
+});
+function toastMsg(t) { $('#msg').className = 'error'; $('#msg').textContent = t; }
+
+/* ---------- ubicación (solo si es a domicilio) ---------- */
+function ubicacionElegida() {
+  if (!$('#s-adom').checked) return null;
+  const ref = $('#ubic-ref').value.trim();
+  if (coords) return { lat: coords.lat, lng: coords.lng, referencias: ref };
+  const m = $('#ubic-link').value.trim().match(/https:\/\/\S+/); // el texto copiado a veces trae palabras antes del enlace
+  return m ? { link: m[0], referencias: ref } : null;
+}
+$('#ubic-gps').addEventListener('click', () => {
+  const est = $('#ubic-estado');
+  if (!navigator.geolocation) { est.textContent = 'Tu navegador no permite obtener la ubicación. Pegá el enlace de Waze o Maps.'; return; }
+  $('#ubic-gps').disabled = true; $('#ubic-gps').textContent = 'Buscando tu ubicación…';
+  navigator.geolocation.getCurrentPosition((p) => {
+    coords = { lat: p.coords.latitude, lng: p.coords.longitude };
+    $('#ubic-link').value = '';
+    $('#ubic-gps').disabled = false; $('#ubic-gps').textContent = '📍 Ubicación tomada ✓ (tocá para repetir)';
+    est.textContent = `✅ Se va a enviar tu ubicación actual (precisión aproximada: ${Math.round(p.coords.accuracy)} m).`;
+  }, (err) => {
+    coords = null;
+    $('#ubic-gps').disabled = false; $('#ubic-gps').textContent = '📍 Usar mi ubicación actual';
+    est.textContent = err.code === 1
+      ? 'No diste permiso para usar tu ubicación. Podés permitirlo en los ajustes del navegador o pegar el enlace de Waze o Maps.'
+      : 'No se pudo obtener tu ubicación. Pegá el enlace de Waze o Maps.';
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+});
+$('#ubic-link').addEventListener('input', () => {
+  if ($('#ubic-link').value.trim() && coords) { coords = null; $('#ubic-gps').textContent = '📍 Usar mi ubicación actual'; $('#ubic-estado').textContent = 'Se va a enviar el enlace que pegaste.'; }
 });
 
 cargar();

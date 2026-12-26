@@ -74,7 +74,7 @@ textarea{min-height:80px;resize:vertical}
 .vacio-msg{color:var(--gris);text-align:center;padding:1rem}
 
 /* Tarjetas de ajustes */
-.tarjeta{background:#fff;border:1px solid var(--borde);border-radius:var(--radio);padding:1rem;margin-bottom:1rem}
+.tarjeta{background:var(--tarjeta,#fff);border:1px solid var(--borde);border-radius:var(--radio);padding:1rem;margin-bottom:1rem}
 .srv-fila{display:grid;grid-template-columns:1fr 90px 70px 36px;gap:.4rem;margin-bottom:.4rem;align-items:center}
 .srv-cab{font-size:.75rem;color:var(--gris);font-weight:700}
 .hor-fila{display:grid;grid-template-columns:100px 1fr 1fr;gap:.4rem;align-items:center;margin-bottom:.4rem}
@@ -153,7 +153,7 @@ label.check-linea input{width:20px;height:20px;accent-color:var(--rosa)}
 .banner-negocio{font-weight:600;opacity:.92;margin-top:.15rem}
 .banner-sub{opacity:.92;margin-top:.3rem;font-size:.95rem}
 .banner-datos{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;margin-top:.7rem}
-.banner-chip{background:rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:.25rem .7rem;font-size:.85rem;text-decoration:none}
+.banner-chip{background:rgba(255,255,255,.22);color:inherit;border:1px solid currentColor;border-radius:999px;padding:.25rem .7rem;font-size:.85rem;text-decoration:none}
 a.banner-chip:hover{background:rgba(255,255,255,.32)}
 #prev-banner{border-radius:var(--radio);overflow:hidden;margin:.6rem 0}
 
@@ -177,3 +177,11 @@ input[type=color]{width:56px;height:38px;border:1px solid var(--borde);border-ra
 .sol .det{font-size:.88rem;color:var(--gris)}
 .hor-fila{grid-template-columns:96px minmax(0,1fr) minmax(0,1fr)}
 .hor-fila input[type=time]{min-width:0;padding:.5rem .4rem}
+
+/* Los campos siempre en blanco con letra oscura, para que se lean con cualquier tema */
+input[type=text],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=password],input[type=url],select,textarea{color:#2b2430;background:#fff}
+/* Vista previa del tema en Ajustes */
+#prev-pagina{border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden;background:var(--fondo);color:var(--texto);margin:.6rem 0}
+#prev-pagina .tarjeta{margin:.7rem}
+.colores{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .8rem}
+.colores label{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
