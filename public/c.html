@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tu cita</title>
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+<div class="cliente-cab"><h1 id="negocio">💅</h1></div>
+<main>
+  <div id="cargando" class="vacio-msg">Cargando tu cita…</div>
+  <div id="error" class="tarjeta oculto"></div>
+
+  <div id="contenido" class="oculto">
+    <div class="tarjeta">
+      <h2 id="saludo"></h2>
+      <div class="datos-cita" id="datos"></div>
+    </div>
+
+    <div class="tarjeta" id="bloque-fotos">
+      <h2>📷 Fotos de los diseños</h2>
+      <p class="nota">Subí fotos de los diseños que te gustan para tu cita. Podés elegir varias a la vez.</p>
+      <p class="nota" id="ya-enviadas"></p>
+      <input type="file" id="archivos" accept="image/*" multiple class="oculto">
+      <button class="btn sec" id="elegir">Elegir fotos</button>
+      <div class="fotos-grid" id="previas"></div>
+      <label for="nota">Comentario para la manicurista (opcional)</label>
+      <textarea id="nota" maxlength="500" placeholder="Ej: me gusta el color nude con detalles dorados"></textarea>
+      <p id="msg" class="error"></p>
+      <button class="btn" id="enviar" disabled>Enviar fotos</button>
+    </div>
+  </div>
+</main>
+<script src="c.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+'use strict';
+/* Agenda de Citas - panel de la manicurista / prestadora de servicios */
+
+const $ = (s) => document.querySelector(s);
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DIAS_CAB = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const ORDEN_SEMANA = [1, 2, 3, 4, 5, 6, 0];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const PLANTILLA = 'Hola {nombre} 💅 Te confirmo tu cita de {servicio} el {fecha} a las {hora}. Si querés, podés subir fotos de los diseños que te gustan en este enlace: {enlace}';
+
+let S = { rev: 0, config: null, citas: [], fotos: {} };
+let clave = localStorage.getItem('agenda_clave') || '';
+let vistas = JSON.parse(localStorage.getItem('agenda_vistas') || '{}');
+let mes = new Date(); mes.setDate(1);
+let diaSel = iso(new Date());
+let editId = null;
+
+/* ---------- utilidades ---------- */
+function iso(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function fechaDe(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function dowDe(s) { return fechaDe(s).getDay(); }
+function fechaLarga(s) { const d = fechaDe(s); return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`; }
+function aMin(h) { const [a, b] = h.split(':').map(Number); return a * 60 + b; }
+function deMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }
+function hora12(h) { const [a, b] = h.split(':').map(Number); const p = a >= 12 ? 'p. m.' : 'a. m.'; return `${a % 12 || 12}:${String(b).padStart(2, '0')} ${p}`; }
+function colones(n) { return '₡' + Number(n || 0).toLocaleString('es-CR'); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function nuevoToken() { const a = new Uint8Array(12); crypto.getRandomValues(a); return [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+function telWa(t) { const d = String(t || '').replace(/\D/g, ''); if (!d) return ''; return d.length === 8 ? '506' + d : d; }
+function enlaceCita(c) { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'c.html?t=' + c.token; }
+function mensajeWa(c) {
+  const p = (S.config.plantilla || PLANTILLA);
+  return p.replace(/\{nombre\}/g, c.nombre.split(' ')[0]).replace(/\{servicio\}/g, c.servicio)
+    .replace(/\{fecha\}/g, fechaLarga(c.fecha)).replace(/\{hora\}/g, hora12(c.hora)).replace(/\{enlace\}/g, enlaceCita(c));
+}
+function hrefWa(c) {
+  const n = telWa(c.telefono);
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(mensajeWa(c))}` : '';
+}
+function toast(msg, mal) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (mal ? ' mal' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+function estado(t) { $('#estado-guardado').textContent = t; }
+
+/* ---------- configuración por defecto ---------- */
+function configDefecto() {
+  const horario = {};
+  for (let i = 0; i < 7; i++) horario[i] = { abierto: i >= 1 && i <= 6, desde: '09:00', hasta: '18:00' };
+  return {
+    negocio: 'Agenda de Citas',
+    intervalo: 30,
+    horario,
+    servicios: [
+      { id: uid(), nombre: 'Manicure', precio: 8000, duracion: 60 },
+      { id: uid(), nombre: 'Manicure en gel', precio: 12000, duracion: 90 },
+      { id: uid(), nombre: 'Pedicure', precio: 10000, duracion: 60 },
+      { id: uid(), nombre: 'Uñas acrílicas', precio: 20000, duracion: 120 },
+    ],
+    plantilla: PLANTILLA,
+  };
+}
+function normalizarConfig() {
+  const d = configDefecto();
+  const c = S.config || {};
+  c.negocio = c.negocio || d.negocio;
+  c.intervalo = c.intervalo || 30;
+  c.horario = c.horario || {};
+  for (let i = 0; i < 7; i++) c.horario[i] = Object.assign({}, d.horario[i], c.horario[i] || {});
+  c.servicios = Array.isArray(c.servicios) ? c.servicios : d.servicios;
+  c.plantilla = c.plantilla || PLANTILLA;
+  S.config = c;
+}
+
+/* ---------- API ---------- */
+async function api(path, { method = 'GET', body } = {}) {
+  const r = await fetch(path, {
+    method,
+    headers: Object.assign({ 'x-clave': clave }, body ? { 'content-type': 'application/json' } : {}),
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let j = {};
+  try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
+  if (r.status === 401) mostrarLogin('Clave incorrecta.');
+  if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.status = r.status; throw e; }
+  return j;
+}
+
+let guardando = false, pendiente = false;
+async function guardar() {
+  if (guardando) { pendiente = true; return; }
+  guardando = true; estado('Guardando…');
+  try {
+    const r = await api('/api/data', { method: 'PUT', body: { rev: S.rev, config: S.config, citas: S.citas } });
+    S.rev = r.rev; estado('Guardado ✓');
+  } catch (e) {
+    if (e.status === 409) { alert(e.message); location.reload(); return; }
+    estado('⚠️ Sin guardar'); toast(e.message + ' Se reintenta al próximo cambio.', true);
+  } finally {
+    guardando = false;
+    if (pendiente) { pendiente = false; guardar(); }
+  }
+}
+
+/* ---------- login ---------- */
+function mostrarLogin(msg) {
+  $('#app').classList.add('oculto');
+  $('#login').classList.remove('oculto');
+  $('#login-error').textContent = msg || '';
+}
+$('#form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clave = $('#clave').value;
+  $('#login-error').textContent = '';
+  try {
+    await cargar();
+    localStorage.setItem('agenda_clave', clave);
+  } catch (err) {
+    if (err.status !== 401) $('#login-error').textContent = err.message;
+  }
+});
+$('#salir').addEventListener('click', () => {
+  localStorage.removeItem('agenda_clave'); clave = ''; location.reload();
+});
+
+async function cargar() {
+  const j = await api('/api/data');
+  S.rev = j.rev || 0; S.fotos = j.fotos || {};
+  S.citas = j.citas || [];
+  S.config = j.vacio ? configDefecto() : j.config;
+  normalizarConfig();
+  $('#login').classList.add('oculto');
+  $('#app').classList.remove('oculto');
+  if (j.vacio) guardar();
+  pintarTodo();
+}
+
+/* ---------- pestañas ---------- */
+document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('nav.tabs button').forEach((x) => x.classList.toggle('activa', x === b));
+  document.querySelectorAll('section.vista').forEach((s) => s.classList.toggle('activa', s.id === 'v-' + b.dataset.vista));
+}));
+
+function pintarTodo() {
+  document.title = S.config.negocio;
+  $('#titulo-negocio').textContent = '💅 ' + S.config.negocio;
+  pintarCalendario(); pintarDia(); pintarServicios(); pintarAjustes();
+}
+
+/* ---------- calendario ---------- */
+function citasDe(fecha) {
+  return S.citas.filter((c) => c.fecha === fecha).sort((a, b) => a.hora.localeCompare(b.hora));
+}
+function nuevasFotos(c) { return (S.fotos[c.token] || 0) > (vistas[c.token] || 0); }
+
+function pintarCalendario() {
+  const y = mes.getFullYear(), m = mes.getMonth();
+  $('#mes-titulo').textContent = `${MESES[m]} ${y}`;
+  const hoy = iso(new Date());
+  let html = DIAS_CAB.map((d) => `<div class="dow">${d}</div>`).join('');
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+  for (let i = 0; i < offset; i++) html += '<div class="dia vacio"></div>';
+  const total = new Date(y, m + 1, 0).getDate();
+  const porFecha = {};
+  S.citas.forEach((c) => { if (c.estado !== 'cancelada') (porFecha[c.fecha] = porFecha[c.fecha] || []).push(c); });
+  for (let d = 1; d <= total; d++) {
+    const f = iso(new Date(y, m, d));
+    const lista = porFecha[f] || [];
+    const cerrado = !S.config.horario[dowDe(f)].abierto;
+    const cls = ['dia', cerrado ? 'cerrado' : '', f === hoy ? 'hoy' : '', f === diaSel ? 'sel' : ''].join(' ');
+    html += `<button class="${cls}" data-f="${f}">${d}${lista.some(nuevasFotos) ? '<span class="cam">📷</span>' : ''}${lista.length ? `<span class="n">${lista.length}</span>` : ''}</button>`;
+  }
+  $('#cal').innerHTML = html;
+
+  const delMes = S.citas.filter((c) => c.fecha.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`) && c.estado !== 'cancelada');
+  const real = delMes.filter((c) => c.estado === 'realizada');
+  $('#resumen-mes').textContent = `${delMes.length} citas este mes · ${real.length} realizadas · ${colones(real.reduce((s, c) => s + (+c.precio || 0), 0))} cobrado`;
+}
+$('#cal').addEventListener('click', (e) => {
+  const b = e.target.closest('.dia[data-f]');
+  if (!b) return;
+  diaSel = b.dataset.f; pintarCalendario(); pintarDia();
+});
+$('#mes-ant').addEventListener('click', () => { mes.setMonth(mes.getMonth() - 1); pintarCalendario(); });
+$('#mes-sig').addEventListener('click', () => { mes.setMonth(mes.getMonth() + 1); pintarCalendario(); });
+$('#ir-hoy').addEventListener('click', () => {
+  mes = new Date(); mes.setDate(1); diaSel = iso(new Date()); pintarCalendario(); pintarDia();
+});
+
+/* ---------- citas del día ---------- */
+function pintarDia() {
+  $('#dia-titulo').textContent = fechaLarga(diaSel);
+  const lista = citasDe(diaSel);
+  const h = S.config.horario[dowDe(diaSel)];
+  let html = h.abierto ? '' : '<p class="nota">Día sin atención según tu horario.</p>';
+  if (!lista.length) html += '<div class="vacio-msg">No hay citas este día.</div>';
+  html += lista.map((c) => {
+    const fin = deMin(aMin(c.hora) + (+c.duracion || 0));
+    const n = S.fotos[c.token] || 0;
+    const wa = hrefWa(c);
+    const et = c.estado === 'realizada' ? '<span class="etiqueta verde">Realizada</span>' : c.estado === 'cancelada' ? '<span class="etiqueta gris">Cancelada</span>' : '';
+    return `<div class="cita ${esc(c.estado)}" data-id="${esc(c.id)}">
+      <div><span class="hora">${hora12(c.hora)} – ${hora12(fin)}</span>${et}</div>
+      <div class="quien">${esc(c.nombre)}</div>
+      <div class="det">${esc(c.servicio)}${c.precio ? ' · ' + colones(c.precio) : ''}${c.telefono ? ' · ' + esc(c.telefono) : ''}</div>
+      ${c.notas ? `<div class="det">📝 ${esc(c.notas)}</div>` : ''}
+      <div class="acciones">
+        ${wa ? `<a class="btn verde chico" target="_blank" rel="noopener" href="${esc(wa)}">WhatsApp</a>` : ''}
+        <button class="btn sec chico" data-acc="enlace">🔗 Enlace</button>
+        <button class="btn sec chico" data-acc="fotos">📷 Fotos (${n})${nuevasFotos(c) ? '<span class="etiqueta nueva">nuevas</span>' : ''}</button>
+        <button class="btn sec chico" data-acc="editar">Editar</button>
+        ${c.estado === 'pendiente' ? '<button class="btn sec chico" data-acc="realizada">✔ Realizada</button>' : ''}
+        <button class="btn rojo chico" data-acc="eliminar">Eliminar</button>
+      </div>
+    </div>`;
+  }).join('');
+  $('#lista-dia').innerHTML = html;
+}
+
+$('#lista-dia').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-acc]');
+  if (!btn) return;
+  const c = S.citas.find((x) => x.id === btn.closest('.cita').dataset.id);
+  if (!c) return;
+  const acc = btn.dataset.acc;
+  if (acc === 'editar') abrirCita(c);
+  if (acc === 'realizada') { c.estado = 'realizada'; guardar(); pintarCalendario(); pintarDia(); }
+  if (acc === 'enlace') copiar(enlaceCita(c));
+  if (acc === 'fotos') abrirFotos(c);
+  if (acc === 'eliminar') {
+    if (!confirm(`¿Eliminar la cita de ${c.nombre}? También se borran sus fotos.`)) return;
+    try { await api('/api/fotos/' + c.token, { method: 'DELETE' }); } catch (err) { /* sigue */ }
+    S.citas = S.citas.filter((x) => x !== c); delete S.fotos[c.token];
+    guardar(); pintarCalendario(); pintarDia();
+  }
+});
+
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); toast('Enlace copiado'); }
+  catch (e) { prompt('Copiá el enlace:', t); }
+}
+
+/* ---------- formulario de cita ---------- */
+function slots(fecha, dur, incluir) {
+  const h = S.config.horario[dowDe(fecha)];
+  const paso = +S.config.intervalo || 30;
+  const cerrado = !h.abierto;
+  const ini = cerrado ? 360 : aMin(h.desde), fin = cerrado ? 1260 : aMin(h.hasta);
+  let out = [];
+  for (let t = ini; t + dur <= fin; t += paso) out.push(deMin(t));
+  if (!out.length) for (let t = ini; t < fin; t += paso) out.push(deMin(t));
+  if (incluir && !out.includes(incluir)) { out.push(incluir); out.sort(); }
+  return { out, cerrado, fin };
+}
+function pintarHoras(seleccion) {
+  const fecha = $('#c-fecha').value;
+  if (!fecha) { $('#c-hora').innerHTML = ''; return; }
+  const dur = +$('#c-dur').value || 30;
+  const prev = seleccion || $('#c-hora').value;
+  const { out } = slots(fecha, dur, prev);
+  $('#c-hora').innerHTML = out.map((h) => `<option value="${h}">${hora12(h)}</option>`).join('');
+  if (prev && out.includes(prev)) $('#c-hora').value = prev;
+  avisoCita();
+}
+function avisoCita() {
+  const fecha = $('#c-fecha').value, hora = $('#c-hora').value, dur = +$('#c-dur').value || 0;
+  let msg = '';
+  if (fecha) {
+    const h = S.config.horario[dowDe(fecha)];
+    if (!h.abierto) msg = 'Ese día no se atiende según tu horario.';
+    else if (hora && aMin(hora) + dur > aMin(h.hasta)) msg = `La cita termina después del cierre (${hora12(h.hasta)}).`;
+    else if (hora && aMin(hora) < aMin(h.desde)) msg = `La cita empieza antes de la apertura (${hora12(h.desde)}).`;
+  }
+  $('#c-aviso').textContent = msg ? '⚠️ ' + msg : '';
+}
+function pintarSelectServicio(c) {
+  const opts = S.config.servicios.map((s) => `<option value="${esc(s.id)}">${esc(s.nombre)}</option>`);
+  opts.push('<option value="">Otro (personalizado)</option>');
+  $('#c-servicio').innerHTML = opts.join('');
+  const m = c && S.config.servicios.find((s) => s.id === c.servicioId);
+  $('#c-servicio').value = m ? m.id : (c ? '' : (S.config.servicios[0] ? S.config.servicios[0].id : ''));
+}
+function abrirCita(c) {
+  editId = c ? c.id : null;
+  $('#cita-titulo').textContent = c ? 'Editar cita' : 'Nueva cita';
+  pintarSelectServicio(c);
+  $('#c-nombre').value = c ? c.nombre : '';
+  $('#c-tel').value = c ? c.telefono || '' : '';
+  $('#c-fecha').value = c ? c.fecha : diaSel;
+  $('#c-estado').value = c ? c.estado : 'pendiente';
+  $('#c-notas').value = c ? c.notas || '' : '';
+  if (c) { $('#c-dur').value = c.duracion; $('#c-precio').value = c.precio || ''; }
+  else aplicarServicio();
+  pintarHoras(c ? c.hora : '');
+  $('#dlg-cita').showModal();
+}
+function aplicarServicio() {
+  const s = S.config.servicios.find((x) => x.id === $('#c-servicio').value);
+  if (s) { $('#c-dur').value = s.duracion; $('#c-precio').value = s.precio; }
+  else if (!$('#c-dur').value) $('#c-dur').value = 60;
+}
+$('#c-servicio').addEventListener('change', () => { aplicarServicio(); pintarHoras(); });
+$('#c-fecha').addEventListener('change', () => pintarHoras());
+$('#c-dur').addEventListener('change', () => pintarHoras());
+$('#c-hora').addEventListener('change', avisoCita);
+$('#nueva-cita').addEventListener('click', () => abrirCita(null));
+$('#c-cancelar').addEventListener('click', () => $('#dlg-cita').close());
+
+$('#form-cita').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const fecha = $('#c-fecha').value, hora = $('#c-hora').value, dur = +$('#c-dur').value;
+  const estadoC = $('#c-estado').value;
+  if (!hora) { toast('Elegí una hora', true); return; }
+  if (estadoC !== 'cancelada') {
+    const ini = aMin(hora), fin = ini + dur;
+    const choque = S.citas.find((x) => x.id !== editId && x.fecha === fecha && x.estado !== 'cancelada' && ini < aMin(x.hora) + (+x.duracion) && fin > aMin(x.hora));
+    if (choque && !confirm(`Se traslapa con la cita de ${choque.nombre} (${hora12(choque.hora)}). ¿Guardar igual?`)) return;
+  }
+  const sId = $('#c-servicio').value;
+  const srv = S.config.servicios.find((s) => s.id === sId);
+  const previa = editId ? S.citas.find((x) => x.id === editId) : null;
+  const datos = {
+    nombre: $('#c-nombre').value.trim(),
+    telefono: $('#c-tel').value.trim(),
+    servicioId: sId,
+    servicio: srv ? srv.nombre : (previa && !previa.servicioId ? previa.servicio : (previa && previa.servicio) || 'Personalizado'),
+    fecha, hora, duracion: dur,
+    precio: +$('#c-precio').value || 0,
+    estado: estadoC,
+    notas: $('#c-notas').value.trim(),
+  };
+  let c;
+  if (previa) { Object.assign(previa, datos); c = previa; }
+  else { c = Object.assign({ id: uid(), token: nuevoToken() }, datos); S.citas.push(c); }
+  $('#dlg-cita').close();
+  diaSel = fecha; const d = fechaDe(fecha); mes = new Date(d.getFullYear(), d.getMonth(), 1);
+  guardar(); pintarCalendario(); pintarDia();
+  if (!previa) mostrarListo(c);
+});
+
+function mostrarListo(c) {
+  const wa = hrefWa(c);
+  const a = $('#listo-wa');
+  if (wa) { a.href = wa; a.classList.remove('oculto'); } else { a.classList.add('oculto'); }
+  $('#dlg-listo').showModal();
+}
+$('#listo-cerrar').addEventListener('click', () => $('#dlg-listo').close());
+$('#listo-wa').addEventListener('click', () => setTimeout(() => $('#dlg-listo').close(), 300));
+
+/* ---------- fotos ---------- */
+async function abrirFotos(c) {
+  $('#fotos-titulo').textContent = `Fotos de ${c.nombre}`;
+  $('#fotos-nota').textContent = 'Cargando…';
+  $('#fotos-grid').innerHTML = '';
+  $('#dlg-fotos').showModal();
+  try {
+    const j = await api('/api/fotos/' + c.token);
+    S.fotos[c.token] = j.fotos.length; vistas[c.token] = j.fotos.length;
+    localStorage.setItem('agenda_vistas', JSON.stringify(vistas));
+    const nota = (j.fotos.find((f) => f.nota) || {}).nota;
+    $('#fotos-nota').textContent = j.fotos.length ? (nota ? `Nota de la clienta: ${nota}` : 'Tocá una foto para verla grande.') : 'Todavía no ha subido fotos.';
+    $('#fotos-grid').innerHTML = j.fotos.map((f) => `<div class="f"><img src="${f.data}" alt="Diseño" data-id="${esc(f.id)}"><button class="x" data-del="${esc(f.id)}" aria-label="Borrar">✕</button></div>`).join('');
+    $('#fotos-grid').dataset.token = c.token;
+    pintarCalendario(); pintarDia();
+  } catch (e) { $('#fotos-nota').textContent = e.message; }
+}
+$('#fotos-grid').addEventListener('click', async (e) => {
+  const token = $('#fotos-grid').dataset.token;
+  const img = e.target.closest('img');
+  if (img) {
+    const lb = document.createElement('div');
+    lb.className = 'lightbox';
+    const im = document.createElement('img'); im.src = img.src;
+    lb.appendChild(im); lb.addEventListener('click', () => lb.remove());
+    document.body.appendChild(lb);
+  }
+  const del = e.target.closest('button[data-del]');
+  if (del && confirm('¿Borrar esta foto?')) {
+    try {
+      await api(`/api/fotos/${token}/${del.dataset.del}`, { method: 'DELETE' });
+      del.closest('.f').remove();
+      S.fotos[token] = Math.max(0, (S.fotos[token] || 1) - 1); vistas[token] = S.fotos[token];
+      localStorage.setItem('agenda_vistas', JSON.stringify(vistas));
+      pintarDia();
+    } catch (err) { toast(err.message, true); }
+  }
+});
+$('#fotos-cerrar').addEventListener('click', () => $('#dlg-fotos').close());
+
+/* ---------- servicios ---------- */
+function pintarServicios() {
+  $('#lista-servicios').innerHTML = S.config.servicios.map((s, i) => `
+    <div class="srv-fila">
+      <input type="text" value="${esc(s.nombre)}" data-i="${i}" data-k="nombre" maxlength="60" aria-label="Nombre">
+      <input type="number" value="${+s.precio || 0}" data-i="${i}" data-k="precio" min="0" step="500" aria-label="Precio">
+      <input type="number" value="${+s.duracion || 30}" data-i="${i}" data-k="duracion" min="5" step="5" aria-label="Minutos">
+      <button class="icono-btn" data-del="${i}" aria-label="Eliminar">🗑️</button>
+    </div>`).join('') || '<p class="nota">No hay servicios todavía.</p>';
+}
+$('#lista-servicios').addEventListener('change', (e) => {
+  const i = e.target.dataset.i;
+  if (i == null) return;
+  const k = e.target.dataset.k;
+  S.config.servicios[i][k] = k === 'nombre' ? e.target.value.trim() : +e.target.value || 0;
+  guardar();
+});
+$('#lista-servicios').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-del]');
+  if (!b) return;
+  const s = S.config.servicios[b.dataset.del];
+  if (!confirm(`¿Eliminar "${s.nombre}"? Las citas ya creadas conservan su nombre.`)) return;
+  S.config.servicios.splice(b.dataset.del, 1);
+  guardar(); pintarServicios();
+});
+$('#add-servicio').addEventListener('click', () => {
+  S.config.servicios.push({ id: uid(), nombre: 'Nuevo servicio', precio: 0, duracion: 60 });
+  guardar(); pintarServicios();
+});
+
+/* ---------- ajustes ---------- */
+function pintarAjustes() {
+  $('#aj-negocio').value = S.config.negocio;
+  $('#aj-intervalo').value = String(S.config.intervalo);
+  $('#aj-plantilla').value = S.config.plantilla;
+  $('#aj-horario').innerHTML = ORDEN_SEMANA.map((d) => {
+    const h = S.config.horario[d];
+    return `<div class="hor-fila">
+      <label><input type="checkbox" data-d="${d}" data-k="abierto" ${h.abierto ? 'checked' : ''}> ${DIAS[d]}</label>
+      <input type="time" data-d="${d}" data-k="desde" value="${h.desde}" ${h.abierto ? '' : 'disabled'}>
+      <input type="time" data-d="${d}" data-k="hasta" value="${h.hasta}" ${h.abierto ? '' : 'disabled'}>
+    </div>`;
+  }).join('');
+}
+$('#aj-horario').addEventListener('change', (e) => {
+  const d = e.target.dataset.d, k = e.target.dataset.k;
+  if (d == null) return;
+  const h = S.config.horario[d];
+  if (k === 'abierto') h.abierto = e.target.checked;
+  else if (e.target.value) h[k] = e.target.value;
+  if (aMin(h.hasta) <= aMin(h.desde)) { toast('La hora de cierre debe ser después de la apertura', true); h.hasta = deMin(Math.min(aMin(h.desde) + 60, 1439)); }
+  guardar(); pintarAjustes(); pintarCalendario(); pintarDia();
+});
+$('#aj-negocio').addEventListener('change', (e) => {
+  S.config.negocio = e.target.value.trim() || 'Agenda de Citas';
+  guardar(); pintarTodo();
+});
+$('#aj-intervalo').addEventListener('change', (e) => { S.config.intervalo = +e.target.value; guardar(); });
+$('#aj-plantilla').addEventListener('change', (e) => { S.config.plantilla = e.target.value.trim() || PLANTILLA; guardar(); pintarDia(); });
+
+/* ---------- respaldo ---------- */
+$('#exportar').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ config: S.config, citas: S.citas }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `agenda-citas-${iso(new Date())}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+});
+$('#importar').addEventListener('click', () => $('#archivo-import').click());
+$('#archivo-import').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (!j.config || !Array.isArray(j.citas)) throw new Error('El archivo no parece un respaldo de la agenda.');
+    if (!confirm(`Se reemplazarán las citas y ajustes actuales por los del archivo (${j.citas.length} citas). ¿Continuar?`)) return;
+    S.config = j.config;
+    S.citas = j.citas.map((c) => Object.assign({ id: uid() }, c, { token: /^[a-f0-9]{24}$/.test(c.token || '') ? c.token : nuevoToken() }));
+    normalizarConfig(); guardar(); pintarTodo(); toast('Respaldo importado');
+  } catch (err) { toast(err.message, true); }
+});
+
+/* ---------- inicio ---------- */
+(async function init() {
+  if (!clave) { mostrarLogin(); return; }
+  try { await cargar(); }
+  catch (e) { if (e.status !== 401) { mostrarLogin(e.message); } }
+})();

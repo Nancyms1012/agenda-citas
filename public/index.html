@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Agenda de Citas</title>
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+
+<!-- Login -->
+<div id="login" class="centro oculto">
+  <div class="tarjeta">
+    <h1>💅 Agenda de Citas</h1>
+    <p class="nota">Ingresá tu clave para ver la agenda.</p>
+    <form id="form-login">
+      <input type="password" id="clave" placeholder="Clave" autocomplete="current-password" required>
+      <p id="login-error" class="error"></p>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app" class="oculto">
+  <header class="top">
+    <h1 id="titulo-negocio">Agenda de Citas</h1>
+    <span id="estado-guardado"></span>
+  </header>
+  <nav class="tabs">
+    <button data-vista="calendario" class="activa">📅 Calendario</button>
+    <button data-vista="servicios">💅 Servicios</button>
+    <button data-vista="ajustes">⚙️ Ajustes</button>
+  </nav>
+
+  <main>
+    <!-- Calendario -->
+    <section id="v-calendario" class="vista activa">
+      <div class="cal-cab">
+        <button id="mes-ant" aria-label="Mes anterior">‹</button>
+        <h2 id="mes-titulo"></h2>
+        <button id="mes-sig" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div class="resumen-mes" id="resumen-mes"></div>
+      <div class="fila"><button class="btn sec chico" id="ir-hoy">Ir a hoy</button></div>
+
+      <div class="dia-cab">
+        <h3 id="dia-titulo"></h3>
+        <button class="btn chico" id="nueva-cita">+ Nueva cita</button>
+      </div>
+      <div id="lista-dia"></div>
+    </section>
+
+    <!-- Servicios -->
+    <section id="v-servicios" class="vista">
+      <div class="tarjeta">
+        <h2>Servicios</h2>
+        <p class="nota">Nombre, precio (₡) y duración (minutos). Al elegir un servicio en una cita se llenan solos.</p>
+        <div class="srv-fila srv-cab"><span>Servicio</span><span>Precio ₡</span><span>Min.</span><span></span></div>
+        <div id="lista-servicios"></div>
+        <button class="btn sec chico" id="add-servicio">+ Agregar servicio</button>
+      </div>
+    </section>
+
+    <!-- Ajustes -->
+    <section id="v-ajustes" class="vista">
+      <div class="tarjeta">
+        <h2>Negocio</h2>
+        <label for="aj-negocio">Nombre del negocio</label>
+        <input type="text" id="aj-negocio" maxlength="60">
+      </div>
+      <div class="tarjeta">
+        <h2>Horario de atención</h2>
+        <div id="aj-horario"></div>
+        <label for="aj-intervalo">Intervalo entre horas disponibles</label>
+        <select id="aj-intervalo">
+          <option value="15">Cada 15 minutos</option>
+          <option value="30">Cada 30 minutos</option>
+          <option value="60">Cada hora</option>
+        </select>
+      </div>
+      <div class="tarjeta">
+        <h2>Mensaje de WhatsApp</h2>
+        <p class="nota">Podés usar: {nombre} {servicio} {fecha} {hora} {enlace}</p>
+        <textarea id="aj-plantilla" rows="5"></textarea>
+      </div>
+      <div class="tarjeta">
+        <h2>Respaldo</h2>
+        <p class="nota">Incluye citas, servicios y ajustes. Las fotos no van en el respaldo.</p>
+        <div class="fila">
+          <button class="btn sec chico" id="exportar">📤 Exportar respaldo</button>
+          <button class="btn sec chico" id="importar">📥 Importar respaldo</button>
+          <input type="file" id="archivo-import" accept=".json,application/json" class="oculto">
+        </div>
+      </div>
+      <div class="tarjeta">
+        <button class="btn rojo chico" id="salir">Cerrar sesión</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Diálogo: cita -->
+<dialog id="dlg-cita">
+  <form id="form-cita">
+    <h2 id="cita-titulo">Nueva cita</h2>
+    <label for="c-nombre">Nombre de la clienta</label>
+    <input type="text" id="c-nombre" required maxlength="80">
+    <label for="c-tel">Teléfono (WhatsApp)</label>
+    <input type="tel" id="c-tel" inputmode="tel" maxlength="20" placeholder="8888-8888">
+    <label for="c-servicio">Servicio</label>
+    <select id="c-servicio"></select>
+    <div class="dos">
+      <div><label for="c-fecha">Fecha</label><input type="date" id="c-fecha" required></div>
+      <div><label for="c-hora">Hora</label><select id="c-hora" required></select></div>
+    </div>
+    <p id="c-aviso" class="aviso"></p>
+    <div class="dos">
+      <div><label for="c-dur">Duración (min)</label><input type="number" id="c-dur" min="5" step="5" required></div>
+      <div><label for="c-precio">Precio ₡</label><input type="number" id="c-precio" min="0" step="500"></div>
+    </div>
+    <label for="c-estado">Estado</label>
+    <select id="c-estado">
+      <option value="pendiente">Pendiente</option>
+      <option value="realizada">Realizada</option>
+      <option value="cancelada">Cancelada</option>
+    </select>
+    <label for="c-notas">Notas</label>
+    <textarea id="c-notas" maxlength="500"></textarea>
+    <div class="fila" style="margin-top:1rem;justify-content:flex-end">
+      <button type="button" class="btn sec" id="c-cancelar">Cerrar</button>
+      <button type="submit" class="btn">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Diálogo: cita guardada -->
+<dialog id="dlg-listo">
+  <h2>✅ Cita guardada</h2>
+  <p class="nota">Mandale a la clienta el mensaje con el enlace para que suba las fotos de los diseños.</p>
+  <div class="fila" style="justify-content:flex-end">
+    <button class="btn sec" id="listo-cerrar">Ahora no</button>
+    <a class="btn verde" id="listo-wa" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+  </div>
+</dialog>
+
+<!-- Diálogo: fotos -->
+<dialog id="dlg-fotos">
+  <h2 id="fotos-titulo">Fotos</h2>
+  <p id="fotos-nota" class="nota"></p>
+  <div class="fotos-grid" id="fotos-grid"></div>
+  <div class="fila" style="justify-content:flex-end"><button class="btn sec" id="fotos-cerrar">Cerrar</button></div>
+</dialog>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>
