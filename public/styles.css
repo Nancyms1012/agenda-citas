@@ -145,3 +145,35 @@ details.ayuda p{margin:.3rem 0}
 label.check-linea{display:flex;align-items:center;gap:.5rem;color:var(--texto);font-size:.95rem;margin-top:.9rem;cursor:pointer}
 label.check-linea input{width:20px;height:20px;accent-color:var(--rosa)}
 #cal-url{width:100%;padding:.5rem .6rem;border:1px solid var(--borde);border-radius:10px;font-size:.8rem;background:#faf6f8;margin-top:.5rem}
+
+/* Banner personalizable de las páginas públicas */
+.banner{background:var(--rosa);color:#fff;text-align:center;padding:1.3rem 1rem 1.1rem}
+.banner-foto{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.85);display:block;margin:0 auto .55rem;background:#fff}
+.banner-titulo{margin:0;font-size:1.35rem;line-height:1.2}
+.banner-negocio{font-weight:600;opacity:.92;margin-top:.15rem}
+.banner-sub{opacity:.92;margin-top:.3rem;font-size:.95rem}
+.banner-datos{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;margin-top:.7rem}
+.banner-chip{background:rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:.25rem .7rem;font-size:.85rem;text-decoration:none}
+a.banner-chip:hover{background:rgba(255,255,255,.32)}
+#prev-banner{border-radius:var(--radio);overflow:hidden;margin:.6rem 0}
+
+/* Página para pedir cita */
+.opcion{border:1px solid var(--borde);border-radius:12px;padding:.6rem .7rem;margin-bottom:.6rem}
+.opcion-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem}
+.trampa{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0}
+#listo ul{padding-left:1.2rem}
+
+/* Solicitudes en el panel */
+.sol{background:#fff;border:1px solid var(--borde);border-left:5px solid var(--amarillo);border-radius:var(--radio);padding:.7rem .8rem;margin-bottom:.7rem}
+.sol .quien{font-weight:700}
+.sol-op{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px dashed var(--borde);padding:.45rem 0}
+.sol-op:first-of-type{border-top:0}
+.sol .acciones{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.badge{display:inline-block;background:var(--amarillo);color:#fff;border-radius:999px;font-size:.7rem;min-width:18px;padding:0 5px;line-height:18px;margin-left:.2rem;vertical-align:middle}
+nav.tabs button{font-size:.88rem}
+.foto-fila{display:flex;align-items:center;gap:.7rem;margin-top:.3rem}
+.foto-fila img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--borde)}
+input[type=color]{width:56px;height:38px;border:1px solid var(--borde);border-radius:10px;padding:2px;background:#fff}
+.sol .det{font-size:.88rem;color:var(--gris)}
+.hor-fila{grid-template-columns:96px minmax(0,1fr) minmax(0,1fr)}
+.hor-fila input[type=time]{min-width:0;padding:.5rem .4rem}

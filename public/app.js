@@ -8,7 +8,8 @@ const ORDEN_SEMANA = [1, 2, 3, 4, 5, 6, 0];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const PLANTILLA = 'Hola {nombre} 💅 Te confirmo tu cita de {servicio} el {fecha} a las {hora}. Si querés, podés subir fotos de los diseños que te gustan en este enlace: {enlace}';
 
-let S = { rev: 0, config: null, citas: [], fotos: {}, ubic: {} };
+let S = { rev: 0, config: null, citas: [], fotos: {}, ubic: {}, sol: [] };
+let solPendiente = null; // solicitud que se está convirtiendo en cita
 let clave = localStorage.getItem('agenda_clave') || '';
 let vistas = JSON.parse(localStorage.getItem('agenda_vistas') || '{}');
 let mes = new Date(); mes.setDate(1);
@@ -78,6 +79,8 @@ function normalizarConfig() {
   for (let i = 0; i < 7; i++) c.horario[i] = Object.assign({}, d.horario[i], c.horario[i] || {});
   c.servicios = Array.isArray(c.servicios) ? c.servicios : d.servicios;
   c.plantilla = c.plantilla || PLANTILLA;
+  c.perfil = c.perfil || {};
+  if (c.solicitudesActivas === undefined) c.solicitudesActivas = true;
   S.config = c;
 }
 
@@ -134,7 +137,7 @@ $('#salir').addEventListener('click', () => {
 
 async function cargar() {
   const j = await api('/api/data');
-  S.rev = j.rev || 0; S.fotos = j.fotos || {}; S.ubic = j.ubicaciones || {};
+  S.rev = j.rev || 0; S.fotos = j.fotos || {}; S.ubic = j.ubicaciones || {}; S.sol = j.solicitudes || [];
   S.citas = j.citas || [];
   S.config = j.vacio ? configDefecto() : j.config;
   normalizarConfig();
@@ -153,7 +156,7 @@ document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('
 function pintarTodo() {
   document.title = S.config.negocio;
   $('#titulo-negocio').textContent = '💅 ' + S.config.negocio;
-  pintarVista(); pintarServicios(); pintarAjustes();
+  pintarVista(); pintarServicios(); pintarAjustes(); pintarSolicitudes();
 }
 
 /* ---------- calendario ---------- */
@@ -364,6 +367,7 @@ function pintarSelectServicio(c) {
 }
 function abrirCita(c) {
   editId = c ? c.id : null;
+  solPendiente = null;
   $('#cita-titulo').textContent = c ? 'Editar cita' : 'Nueva cita';
   pintarSelectServicio(c);
   $('#c-nombre').value = c ? c.nombre : '';
@@ -418,12 +422,15 @@ $('#form-cita').addEventListener('submit', (e) => {
     aDomicilio: $('#c-adom').checked,
     domicilio: $('#c-adom').checked ? $('#c-domicilio').value.trim() : '',
   };
+  const solId = previa ? null : solPendiente;
+  solPendiente = null;
   let c;
   if (previa) { Object.assign(previa, datos); c = previa; }
   else { c = Object.assign({ id: uid(), token: nuevoToken() }, datos); S.citas.push(c); }
   $('#dlg-cita').close();
   diaSel = fecha; const d = fechaDe(fecha); mes = new Date(d.getFullYear(), d.getMonth(), 1);
   guardar(); pintarVista();
+  if (solId) borrarSolicitud(solId, true);
   if (!previa) mostrarListo(c);
 });
 
@@ -508,6 +515,7 @@ $('#add-servicio').addEventListener('click', () => {
 
 /* ---------- ajustes ---------- */
 function pintarAjustes() {
+  pintarPerfil();
   $('#aj-negocio').value = S.config.negocio;
   $('#aj-intervalo').value = String(S.config.intervalo);
   $('#aj-plantilla').value = S.config.plantilla;
@@ -554,6 +562,129 @@ $('#cal-regenerar').addEventListener('click', async () => {
   try { pintarEnlaceCal((await api('/api/calendario/regenerar', { method: 'POST' })).token); toast('Enlace nuevo generado'); }
   catch (e) { toast(e.message, true); }
 });
+
+/* ---------- solicitudes (enlace para pedir cita) ---------- */
+function enlacePublico() { return location.origin + location.pathname.replace(/[^/]*$/, '') + 's.html'; }
+function durServicio(id) { const s = S.config.servicios.find((x) => x.id === id); return s ? +s.duracion : 60; }
+function choqueCon(fecha, hora, dur) {
+  const ini = aMin(hora), fin = ini + dur;
+  return S.citas.find((x) => x.fecha === fecha && x.estado !== 'cancelada' && ini < aMin(x.hora) + (+x.duracion) && fin > aMin(x.hora));
+}
+function pintarSolicitudes() {
+  const n = S.sol.length;
+  $('#sol-badge').textContent = n; $('#sol-badge').classList.toggle('oculto', !n);
+  $('#pub-abrir').href = enlacePublico();
+  $('#pub-apagado').classList.toggle('oculto', S.config.solicitudesActivas !== false);
+  if (!n) { $('#lista-sol').innerHTML = '<div class="vacio-msg">No hay solicitudes pendientes.</div>'; return; }
+  $('#lista-sol').innerHTML = S.sol.map((s) => {
+    const dur = durServicio(s.servicioId);
+    const ops = s.opciones.map((o, i) => {
+      const ch = choqueCon(o.fecha, o.hora, dur);
+      const cerrado = !S.config.horario[dowDe(o.fecha)].abierto;
+      return `<div class="sol-op"><div><strong>${i + 1}.</strong> ${fechaLarga(o.fecha)}, ${hora12(o.hora)}
+        ${ch ? `<span class="etiqueta gris">ocupado: ${esc(ch.nombre)}</span>` : ''}${cerrado ? '<span class="etiqueta gris">día cerrado</span>' : ''}</div>
+        <button class="btn chico" data-acc="agendar" data-op="${i}">Agendar</button></div>`;
+    }).join('');
+    const recibida = new Date(s.ts).toLocaleString('es-CR', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    return `<div class="sol" data-id="${esc(s.id)}">
+      <div class="quien">${esc(s.nombre)}</div>
+      <div class="det">${esc(s.servicio)} · ${esc(s.telefono)} · recibida ${esc(recibida)}</div>
+      ${s.aDomicilio ? `<div class="det">🏠 A domicilio${s.domicilio ? ': ' + esc(s.domicilio) : ''}</div>` : ''}
+      ${s.notas ? `<div class="det">📝 ${esc(s.notas)}</div>` : ''}
+      <div style="margin-top:.4rem">${ops}</div>
+      <div class="acciones">
+        ${telWa(s.telefono) ? `<a class="btn verde chico" href="${esc(waSolicitud(s))}">WhatsApp</a>` : ''}
+        <button class="btn rojo chico" data-acc="descartar">Descartar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function waSolicitud(s) {
+  const txt = `Hola ${s.nombre.split(' ')[0]} 💅 Recibí tu solicitud de cita de ${s.servicio}. `;
+  return `whatsapp://send?phone=${telWa(s.telefono)}&text=${encodeURIComponent(txt)}`;
+}
+function agendarSolicitud(s, i) {
+  const o = s.opciones[i];
+  abrirCita(null);
+  $('#cita-titulo').textContent = 'Agendar solicitud';
+  $('#c-nombre').value = s.nombre;
+  $('#c-tel').value = s.telefono;
+  if (S.config.servicios.some((x) => x.id === s.servicioId)) $('#c-servicio').value = s.servicioId;
+  else $('#c-servicio').value = '';
+  aplicarServicio();
+  $('#c-fecha').value = o.fecha;
+  $('#c-notas').value = s.notas || '';
+  $('#c-adom').checked = !!s.aDomicilio; $('#c-domicilio').value = s.domicilio || ''; mostrarDomicilio();
+  pintarHoras(o.hora);
+  solPendiente = s.id; // al guardar la cita, la solicitud se quita de la lista
+}
+async function borrarSolicitud(id, silencioso) {
+  try {
+    await api('/api/solicitudes/' + encodeURIComponent(id), { method: 'DELETE' });
+    S.sol = S.sol.filter((x) => x.id !== id); pintarSolicitudes();
+    if (!silencioso) toast('Solicitud descartada');
+  } catch (e) { toast(e.message, true); }
+}
+$('#lista-sol').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-acc]');
+  if (!b) return;
+  const s = S.sol.find((x) => x.id === b.closest('.sol').dataset.id);
+  if (!s) return;
+  if (b.dataset.acc === 'agendar') agendarSolicitud(s, +b.dataset.op);
+  if (b.dataset.acc === 'descartar' && confirm(`¿Descartar la solicitud de ${s.nombre}?`)) borrarSolicitud(s.id);
+});
+$('#pub-copiar').addEventListener('click', () => copiar(enlacePublico()));
+$('#sol-recargar').addEventListener('click', async () => {
+  try { S.sol = (await api('/api/solicitudes')).solicitudes; pintarSolicitudes(); toast('Actualizado'); } catch (e) { toast(e.message, true); }
+});
+
+/* ---------- página pública y banner ---------- */
+const CAMPOS_PERFIL = { 'pf-titulo': 'titulo', 'pf-subtitulo': 'subtitulo', 'pf-tel': 'telefono', 'pf-ig': 'instagram', 'pf-zona': 'zona', 'pf-color': 'color' };
+function perfilVista() { return Object.assign({ negocio: S.config.negocio }, S.config.perfil); }
+function pintarPerfil() {
+  const p = S.config.perfil;
+  for (const [id, k] of Object.entries(CAMPOS_PERFIL)) $('#' + id).value = p[k] || (k === 'color' ? '#d6336c' : '');
+  $('#pf-activas').checked = S.config.solicitudesActivas !== false;
+  $('#pf-foto-img').classList.toggle('oculto', !p.foto);
+  $('#pf-foto-quitar').classList.toggle('oculto', !p.foto);
+  if (p.foto) $('#pf-foto-img').src = p.foto;
+  pintarBanner($('#prev-banner'), perfilVista());
+}
+for (const [id, k] of Object.entries(CAMPOS_PERFIL)) {
+  $('#' + id).addEventListener('input', (e) => { S.config.perfil[k] = e.target.value.trim(); pintarBanner($('#prev-banner'), perfilVista()); });
+  $('#' + id).addEventListener('change', (e) => {
+    let v = e.target.value.trim();
+    if (k === 'instagram') { v = v.replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?].*$/, ''); e.target.value = v ? '@' + v : ''; }
+    S.config.perfil[k] = v; guardar(); pintarBanner($('#prev-banner'), perfilVista());
+  });
+}
+$('#pf-activas').addEventListener('change', (e) => { S.config.solicitudesActivas = e.target.checked; guardar(); pintarSolicitudes(); });
+$('#pf-foto-btn').addEventListener('click', () => $('#pf-foto').click());
+$('#pf-foto-quitar').addEventListener('click', () => { delete S.config.perfil.foto; guardar(); pintarPerfil(); });
+$('#pf-foto').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    let d = await reducirImagen(f, 400, 0.85);
+    if (d.length > 250000) d = await reducirImagen(f, 280, 0.7);
+    S.config.perfil.foto = d; guardar(); pintarPerfil();
+  } catch (err) { toast(err.message, true); }
+});
+function reducirImagen(file, max, calidad) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', calidad));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('No se pudo leer la imagen.')); };
+    img.src = url;
+  });
+}
 
 /* ---------- respaldo ---------- */
 $('#exportar').addEventListener('click', () => {

@@ -1,10 +1,10 @@
 # HANDOFF · Agenda de Citas
 
-Leer este archivo y `.kiro/steering/agenda-citas.md` antes de tocar el código. Última actualización: 26 dic 2026 (commit `cabfde6` y el de esta documentación).
+Leer este archivo y `.kiro/steering/agenda-citas.md` antes de tocar el código. Última actualización: 26 dic 2026 (página para pedir cita + banner).
 
 ## 1. Qué es
 
-App para agendar citas de una manicurista (genérica: sirve para cualquier persona que dé servicios). La usa **solo la prestadora** en un panel con clave. Cada cita genera un **enlace único para la clienta**, que se manda por WhatsApp, donde la clienta ve su cita, sube fotos de diseños, envía su ubicación (si es a domicilio) y agrega la cita a su calendario.
+App para agendar citas de una manicurista (genérica: sirve para cualquier persona que dé servicios). La usa **solo la prestadora** en un panel con clave. Hay un **enlace general para pedir cita** (`s.html`) donde la clienta propone hasta 3 fechas y horas; la prestadora lo convierte en cita desde la pestaña Solicitudes. Cada cita genera un **enlace único para la clienta**, que se manda por WhatsApp, donde la clienta ve su cita, sube fotos de diseños, envía su ubicación (si es a domicilio) y agrega la cita a su calendario.
 
 - Repo: `Nancyms1012/agenda-citas`, rama `main`, push directo.
 - Hosting: **Cloudflare Worker con static assets** (NO Pages), proyecto `agenda-citas`, conectado a GitHub: cada push a `main` corre `npx wrangler deploy` solo.
@@ -19,12 +19,14 @@ worker.js                  entrada: /api/* -> functions/api/[[path]].js ; lo dem
 functions/api/[[path]].js  toda la API (se llama onRequest({request, env, params:{path}}))
 public/index.html, app.js  panel de la prestadora
 public/c.html, c.js        página de la clienta (c.html?t=<token>)
+public/s.html, s.js        página pública para pedir cita (hasta 3 opciones)
+public/banner.js           banner personalizable (c.html, s.html y vista previa en Ajustes)
 public/styles.css          estilos compartidos (rosa #d6336c)
 public/_headers            nosniff, no-referrer, noindex en c.html
 README.md                  descripción y despliegue
 ```
 
-Versiones de caché actuales: `styles.css?v=8`, `app.js?v=9`, `c.js?v=4`. **Subirlas en cada cambio** de esos archivos.
+Versiones de caché actuales: `styles.css?v=11`, `app.js?v=11`, `c.js?v=6`, `s.js?v=2`, `banner.js?v=2`. **Subirlas en cada cambio** de esos archivos.
 
 ## 3. Configuración de Cloudflare (ya hecha)
 
@@ -40,8 +42,9 @@ Versiones de caché actuales: `styles.css?v=8`, `app.js?v=9`, `c.js?v=4`. **Subi
 | `foto:<token>:<id>` | `{ data: dataURL JPEG, nota, ts }`, una por foto. Máx 8 por cita, ~650 KB c/u. |
 | `ubic:<token>` | `{ lat?, lng?, link?, referencias, ts }` enviada por la clienta. |
 | `caltoken` | 32 hex, secreto del feed de calendario de la prestadora. |
+| `sol:<ts>-<rand>` | Solicitud de cita: `{ id, ts, nombre, telefono, servicioId, servicio, opciones:[{fecha,hora}] (1-3), aDomicilio, domicilio, notas }`. Se borra al agendarla o descartarla. Tope 60 pendientes. |
 
-`config`: `negocio`, `intervalo` (15/30/60), `horario` {0..6: {abierto, desde, hasta}} (0 = domingo), `servicios[]` {id, nombre, precio, duracion}, `plantilla` (WhatsApp, variables {nombre} {servicio} {fecha} {hora} {enlace}).
+`config`: `negocio`, `intervalo` (15/30/60), `horario` {0..6: {abierto, desde, hasta}} (0 = domingo), `servicios[]` {id, nombre, precio, duracion}, `plantilla` (WhatsApp, variables {nombre} {servicio} {fecha} {hora} {enlace}), `solicitudesActivas` (bool, por defecto true), `perfil` {titulo, subtitulo, telefono, instagram (sin @), zona, color (#hex), foto (dataURL JPEG ≤400 px)}.
 
 `cita`: `id, token (24 hex), nombre, telefono, servicioId, servicio, fecha (AAAA-MM-DD), hora (HH:MM), duracion, precio, estado (pendiente|realizada|cancelada), notas, aDomicilio (bool), domicilio`.
 
@@ -53,15 +56,20 @@ Pública (el token de la cita es la llave):
 - `GET /api/cita/:token` -> negocio, primer nombre, servicio, fecha, hora, duracion, estado, aDomicilio, fotos (conteo), max, ubicacion. **No** devuelve teléfono, domicilio ni precio.
 - `POST /api/cita/:token/fotos` `{fotos:[dataURL jpeg], nota}`.
 - `POST /api/cita/:token/ubicacion` `{lat,lng}` o `{link}` + `referencias`. Solo acepta https de waze.com, ul.waze.com, maps.app.goo.gl, goo.gl, google.*/maps, maps.google.*, maps.apple.com.
-- `GET /api/cita/:token/ics` -> evento .ics (recordatorio 60 min).
+- `GET /api/cita/:token/ics` -> evento .ics (recordatorio 60 min). El GET de la cita también trae `perfil` (banner).
+- `GET /api/publico` -> perfil saneado, `activas`, servicios (id, nombre, duración; sin precio), horario, intervalo, `ocupados` [{fecha,hora,duracion}] de hoy a +120 días (sin nombres), `hoy`, `hasta`, `maxOpciones`.
+- `POST /api/solicitud` -> valida nombre (≥2), teléfono (≥8 dígitos), 1-3 opciones (se cortan a 3 y se quitan repetidas) entre hoy y +120 días (hora CR, UTC-6). Campo trampa `sitio`: si viene lleno responde ok sin guardar. 403 si están desactivadas, 429 si hay 60 pendientes.
 - `GET /api/feed/:caltoken.ics` -> calendario de suscripción de la prestadora (citas desde 60 días atrás, sin canceladas, con teléfono, precio, domicilio, ubicación, señas y notas; alarma 30 min).
 
 Privada (header `x-clave`):
-- `GET/PUT /api/data`, `GET /api/fotos/:token`, `DELETE /api/fotos/:token[/:id]`, `DELETE /api/ubicacion/:token`, `GET /api/calendario` (crea el token si no existe), `POST /api/calendario/regenerar`.
+- `GET/PUT /api/data` (el GET incluye `solicitudes`), `GET /api/solicitudes`, `DELETE /api/solicitudes/:id`, `GET /api/fotos/:token`, `DELETE /api/fotos/:token[/:id]`, `DELETE /api/ubicacion/:token`, `GET /api/calendario` (crea el token si no existe), `POST /api/calendario/regenerar`.
 
 ## 6. Funciones hechas
 
-- Login con clave. Pestañas Calendario / Servicios / Ajustes.
+- Login con clave. Pestañas Calendario / Solicitudes (con número de pendientes) / Servicios / Ajustes.
+- **Solicitudes**: enlace para pedir citas (copiar / ver), botón Actualizar, una tarjeta por solicitud con sus opciones (marca "ocupado: <clienta>" o "día cerrado"), **Agendar** por opción (abre el formulario lleno con nombre, teléfono, servicio, fecha, hora, domicilio y notas; al guardar se borra la solicitud y sale el diálogo de WhatsApp), WhatsApp y Descartar.
+- **Página para pedir cita** (`s.html`): banner, nombre, WhatsApp, servicio (+ "Otro / no estoy segura"), hasta 3 opciones (fecha + hora; solo muestra horas libres según horario, intervalo, duración del servicio y citas ya agendadas; hoy solo horas futuras; avisa días cerrados), a domicilio con dirección, comentario. Al enviar muestra el resumen. Si las solicitudes están desactivadas muestra un aviso con los datos de contacto del banner.
+- **Banner** (Ajustes > Página pública y banner): nombre de quien atiende, descripción, teléfono (abre WhatsApp), Instagram (acepta @usuario o el enlace pegado), zona, color (también se usa en los botones de las páginas públicas), foto/logo (se reduce a 400 px en el navegador), vista previa en vivo, casilla para activar/desactivar solicitudes.
 - Calendario con selector **Día | Semana | Mes** (recuerda la última). En Mes y Semana, tocar un día abre una **página temporal** encima (✕ Cerrar, Esc, + Nueva cita, flechas día anterior/siguiente). Día desde el selector = vista normal sin Cerrar.
 - Mes: conteo de citas por día, días cerrados en gris, 📷 si hay fotos nuevas, resumen (citas, realizadas, ₡ cobrado).
 - Cita: formulario con servicio (llena precio/duración), horas según horario e intervalo, aviso fuera de horario, aviso de traslape (confirm), estado, notas, check **A domicilio** (muestra campo Dirección solo si está marcado; citas viejas con dirección quedan marcadas). Tarjeta: WhatsApp, Enlace (copiar), Fotos (N, "nuevas"), Editar, Realizada, Eliminar (borra también fotos y ubicación). Dirección con "Ver mapa" (Google Maps). Ubicación de la clienta con "Abrir en Waze / Maps" y señas.
@@ -79,6 +87,8 @@ Privada (header `x-clave`):
 ## 8. Pendientes e ideas (nada comprometido)
 
 - Que Nancy pruebe lo de la sección 7 en celular real.
+- Probar en celular real la página para pedir cita (selector de fecha en iPhone) y el banner con foto.
+- Las solicitudes no avisan: la prestadora ve el número en la pestaña al abrir o tocar Actualizar.
 - Sección "Fotos nuevas" en la pantalla principal (ofrecida, sin respuesta).
 - `{domicilio}` en la plantilla de WhatsApp (ofrecido, sin respuesta).
 - Envío automático de WhatsApp: **descartado por ahora** (decisión de Nancy). Solo posible con WhatsApp Business Cloud API de Meta (cuenta Business verificada, número propio, plantillas aprobadas, costo por mensaje).

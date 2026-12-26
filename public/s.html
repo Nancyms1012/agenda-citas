@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pedí tu cita</title>
+<link rel="stylesheet" href="styles.css?v=11">
+</head>
+<body>
+<div id="banner" class="banner"></div>
+<main>
+  <div id="cargando" class="vacio-msg">Cargando…</div>
+  <div id="error" class="tarjeta oculto"></div>
+
+  <div id="cerradas" class="tarjeta oculto">
+    <h2>Por ahora no se reciben solicitudes en línea</h2>
+    <p class="nota">Escribí por WhatsApp para coordinar tu cita.</p>
+  </div>
+
+  <form id="form" class="oculto" novalidate>
+    <div class="tarjeta">
+      <h2>📅 Pedí tu cita</h2>
+      <p class="nota">Elegí hasta 3 opciones de fecha y hora. Te confirmamos por WhatsApp cuál queda.</p>
+      <label for="s-nombre">Tu nombre</label>
+      <input type="text" id="s-nombre" maxlength="80" autocomplete="name" required>
+      <label for="s-tel">Tu WhatsApp</label>
+      <input type="tel" id="s-tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="8888-8888" required>
+      <label for="s-servicio">Servicio</label>
+      <select id="s-servicio"></select>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Opciones de fecha</h2>
+      <div id="opciones"></div>
+      <button type="button" class="btn sec chico" id="add-opcion">+ Agregar otra opción</button>
+    </div>
+
+    <div class="tarjeta">
+      <label class="check-linea" style="margin-top:0"><input type="checkbox" id="s-adom"> Quiero el servicio a domicilio</label>
+      <div id="s-dom-box" class="oculto">
+        <label for="s-domicilio">Dirección</label>
+        <textarea id="s-domicilio" rows="2" maxlength="300" placeholder="Ej: Heredia, San Pablo, 200 m norte de la iglesia"></textarea>
+      </div>
+      <label for="s-notas">Comentario (opcional)</label>
+      <textarea id="s-notas" maxlength="500" placeholder="Ej: quiero uñas en gel color nude"></textarea>
+      <!-- Campo trampa para robots: las personas no lo ven -->
+      <input type="text" id="s-sitio" name="sitio" tabindex="-1" autocomplete="off" class="trampa" aria-hidden="true">
+      <p id="msg" class="error"></p>
+      <button type="submit" class="btn" id="enviar">Enviar solicitud</button>
+    </div>
+  </form>
+
+  <div id="listo" class="tarjeta oculto">
+    <h2>✅ ¡Solicitud enviada!</h2>
+    <p>Recibimos tus opciones. Te vamos a escribir por WhatsApp para confirmar la fecha.</p>
+    <p class="nota">La cita queda agendada cuando te confirmemos.</p>
+  </div>
+</main>
+<script src="banner.js?v=2"></script>
+<script src="s.js?v=2"></script>
+</body>
+</html>

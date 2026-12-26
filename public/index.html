@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Agenda de Citas</title>
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 
@@ -30,6 +30,7 @@
   </header>
   <nav class="tabs">
     <button data-vista="calendario" class="activa">📅 Calendario</button>
+    <button data-vista="solicitudes">📥 Solicitudes<span class="badge oculto" id="sol-badge"></span></button>
     <button data-vista="servicios">💅 Servicios</button>
     <button data-vista="ajustes">⚙️ Ajustes</button>
   </nav>
@@ -84,6 +85,20 @@
     </section>
 
     <!-- Servicios -->
+    <section id="v-solicitudes" class="vista">
+      <div class="tarjeta">
+        <h2>Tu enlace para pedir citas</h2>
+        <p class="nota">Compartilo en WhatsApp, Instagram o tu estado. La clienta propone hasta 3 fechas y horas, y la solicitud aparece aquí. El banner se personaliza en Ajustes.</p>
+        <div class="fila">
+          <button class="btn sec chico" id="pub-copiar">📋 Copiar enlace</button>
+          <a class="btn sec chico" id="pub-abrir" target="_blank" rel="noopener">Ver la página</a>
+          <button class="btn sec chico" id="sol-recargar">↻ Actualizar</button>
+        </div>
+        <p class="nota oculto" id="pub-apagado">⚠️ Las solicitudes están desactivadas en Ajustes: la página muestra solo tus datos de contacto.</p>
+      </div>
+      <div id="lista-sol"></div>
+    </section>
+
     <section id="v-servicios" class="vista">
       <div class="tarjeta">
         <h2>Servicios</h2>
@@ -100,6 +115,35 @@
         <h2>Negocio</h2>
         <label for="aj-negocio">Nombre del negocio</label>
         <input type="text" id="aj-negocio" maxlength="60">
+      </div>
+      <div class="tarjeta">
+        <h2>Página pública y banner</h2>
+        <p class="nota">Se muestra arriba en el enlace para pedir cita y en el enlace de cada cita.</p>
+        <label class="check-linea"><input type="checkbox" id="pf-activas"> Recibir solicitudes de cita por el enlace</label>
+        <label for="pf-titulo">Nombre de quien atiende</label>
+        <input type="text" id="pf-titulo" maxlength="80" placeholder="Ej: Ana Mora">
+        <label for="pf-subtitulo">Descripción corta</label>
+        <input type="text" id="pf-subtitulo" maxlength="160" placeholder="Ej: Manicure, pedicure y uñas acrílicas">
+        <div class="dos">
+          <div><label for="pf-tel">Teléfono / WhatsApp</label><input type="tel" id="pf-tel" maxlength="20" placeholder="8888-8888"></div>
+          <div><label for="pf-ig">Instagram</label><input type="text" id="pf-ig" maxlength="100" placeholder="@usuario" autocapitalize="off"></div>
+        </div>
+        <label for="pf-zona">Zona o dirección</label>
+        <input type="text" id="pf-zona" maxlength="120" placeholder="Ej: San Pablo de Heredia">
+        <div class="dos">
+          <div><label for="pf-color">Color del banner</label><input type="color" id="pf-color"></div>
+          <div>
+            <label>Foto o logo</label>
+            <div class="foto-fila">
+              <img id="pf-foto-img" class="oculto" alt="">
+              <button type="button" class="btn sec chico" id="pf-foto-btn">Elegir</button>
+              <button type="button" class="btn rojo chico oculto" id="pf-foto-quitar">Quitar</button>
+              <input type="file" id="pf-foto" accept="image/*" class="oculto">
+            </div>
+          </div>
+        </div>
+        <label>Vista previa</label>
+        <div id="prev-banner"></div>
       </div>
       <div class="tarjeta">
         <h2>Horario de atención</h2>
@@ -210,6 +254,7 @@
   <div class="fila" style="justify-content:flex-end"><button class="btn sec" id="fotos-cerrar">Cerrar</button></div>
 </dialog>
 
-<script src="app.js?v=9"></script>
+<script src="banner.js?v=2"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

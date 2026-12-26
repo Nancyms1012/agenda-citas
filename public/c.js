@@ -30,7 +30,8 @@ async function cargar() {
 function pintar() {
   $('#cargando').classList.add('oculto');
   $('#contenido').classList.remove('oculto');
-  $('#negocio').textContent = '💅 ' + info.negocio;
+  pintarBanner($('#banner'), info.perfil || { negocio: info.negocio });
+  colorPagina(info.perfil);
   document.title = 'Tu cita · ' + info.negocio;
   $('#saludo').textContent = `Hola, ${info.nombre} 👋`;
   $('#datos').innerHTML = '';

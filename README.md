@@ -14,6 +14,10 @@ App para agendar citas de una manicurista (o cualquier persona que brinde servic
 - Check "A domicilio": muestra el campo de dirección y habilita en el enlace de la clienta la sección para enviar su ubicación.
 - Sincronizar calendario (Ajustes): enlace de suscripción secreto `/api/feed/<token>.ics` para iPhone, Google Calendar u Outlook. Se regenera desde Ajustes si se filtra. Incluye citas desde 60 días atrás, sin canceladas.
 
+**Página para pedir cita** (`/s.html`, pública)
+- Banner personalizable (nombre de quien atiende, descripción, teléfono, Instagram, zona, color y foto).
+- La clienta propone hasta 3 fechas y horas; solo ve horas libres. La solicitud aparece en la pestaña Solicitudes, donde se agenda con un toque.
+
 **Página de la clienta** (`/c.html?t=<token>`)
 - Cada cita tiene un enlace único e imposible de adivinar (24 caracteres hexadecimales).
 - La clienta ve su servicio, fecha y hora, y sube hasta 8 fotos de diseños con un comentario. Las fotos se reducen en el celular (1280 px, JPEG) antes de enviarse.
