@@ -41,9 +41,11 @@ function pintar() {
     $('#datos').appendChild(d);
   });
   $('#bloque-ubic').classList.toggle('oculto', !info.aDomicilio);
+  pintarCalendario();
   pintarUbicacion();
   if (info.estado === 'cancelada') {
     $('#bloque-fotos').classList.add('oculto');
+    $('#bloque-cal').classList.add('oculto');
     $('#bloque-ubic').classList.add('oculto');
     const e = document.createElement('p'); e.className = 'error'; e.textContent = 'Esta cita fue cancelada.';
     $('#datos').appendChild(e);
@@ -123,6 +125,23 @@ $('#enviar').addEventListener('click', async () => {
   }
   $('#enviar').textContent = 'Enviar fotos';
 });
+
+/* ---------- agregar al calendario ---------- */
+function pintarCalendario() {
+  const p = (n) => String(n).padStart(2, '0');
+  const [y, mo, d] = info.fecha.split('-').map(Number);
+  const [h, mi] = info.hora.split(':').map(Number);
+  const f = (min) => { const t = new Date(Date.UTC(y, mo - 1, d, h, mi + min)); return `${t.getUTCFullYear()}${p(t.getUTCMonth() + 1)}${p(t.getUTCDate())}T${p(t.getUTCHours())}${p(t.getUTCMinutes())}00`; };
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${info.servicio} · ${info.negocio}`,
+    dates: `${f(0)}/${f(info.duracion || 60)}`,
+    ctz: 'America/Costa_Rica',
+    details: `Tu cita de ${info.servicio}. Detalles y fotos: ${location.href}`,
+  });
+  $('#cal-google').href = 'https://calendar.google.com/calendar/render?' + q.toString();
+  $('#cal-ics').href = `/api/cita/${token}/ics`;
+}
 
 /* ---------- ubicación ---------- */
 let coords = null; // { lat, lng } obtenidas con el GPS del celular

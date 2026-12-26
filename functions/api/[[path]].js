@@ -11,7 +11,9 @@
 //   GET    /api/cita/:token               -> datos mínimos de la cita
 //   POST   /api/cita/:token/fotos         -> { fotos:[dataURL jpeg], nota }
 //   POST   /api/cita/:token/ubicacion     -> { link } o { lat, lng }, + referencias
-// Privado extra: DELETE /api/ubicacion/:token
+//   GET    /api/cita/:token/ics           -> evento .ics para la clienta
+//   GET    /api/feed/:caltoken.ics        -> calendario de suscripción de la prestadora (token secreto)
+// Privado extra: DELETE /api/ubicacion/:token, GET /api/calendario, POST /api/calendario/regenerar
 
 const MAX_FOTOS = 8;
 const MAX_FOTO_CHARS = 900000; // ~650 KB en base64
@@ -98,6 +100,75 @@ async function todasUbicaciones(env) {
   return out;
 }
 
+// ---------- Calendario (.ics) ----------
+// Horas en zona de Costa Rica (UTC-6, sin horario de verano).
+const TZID = 'America/Costa_Rica';
+const VTIMEZONE = ['BEGIN:VTIMEZONE', 'TZID:America/Costa_Rica', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
+  'TZOFFSETFROM:-0600', 'TZOFFSETTO:-0600', 'TZNAME:CST', 'END:STANDARD', 'END:VTIMEZONE'];
+const RE_CALTOKEN = /^[a-f0-9]{32}$/;
+
+function icsTexto(v) {
+  return String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+}
+function icsPlegar(linea) { // máximo 75 octetos por línea (RFC 5545)
+  const enc = new TextEncoder();
+  if (enc.encode(linea).length <= 75) return linea;
+  const out = []; let actual = '', bytes = 0;
+  for (const ch of linea) {
+    const b = enc.encode(ch).length;
+    if (bytes + b > (out.length ? 74 : 75)) { out.push(actual); actual = ''; bytes = 0; }
+    actual += ch; bytes += b;
+  }
+  out.push(actual);
+  return out.join('\r\n ');
+}
+function icsLocal(fecha, hora, sumarMin) {
+  const [y, mo, d] = fecha.split('-').map(Number);
+  const [h, mi] = hora.split(':').map(Number);
+  const t = new Date(Date.UTC(y, mo - 1, d, h, mi + (sumarMin || 0)));
+  const p = (n) => String(n).padStart(2, '0');
+  return `${t.getUTCFullYear()}${p(t.getUTCMonth() + 1)}${p(t.getUTCDate())}T${p(t.getUTCHours())}${p(t.getUTCMinutes())}00`;
+}
+function icsAhora() { return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+function icsEvento(c, { resumen, descripcion, lugar, alarmaMin, url }) {
+  const L = ['BEGIN:VEVENT', `UID:${c.token}@agenda-citas`, `DTSTAMP:${icsAhora()}`,
+    `DTSTART;TZID=${TZID}:${icsLocal(c.fecha, c.hora)}`,
+    `DTEND;TZID=${TZID}:${icsLocal(c.fecha, c.hora, +c.duracion || 60)}`,
+    `SUMMARY:${icsTexto(resumen)}`];
+  if (descripcion) L.push(`DESCRIPTION:${icsTexto(descripcion)}`);
+  if (lugar) L.push(`LOCATION:${icsTexto(lugar)}`);
+  if (url) L.push(`URL:${url}`);
+  if (c.estado === 'cancelada') L.push('STATUS:CANCELLED');
+  if (alarmaMin) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsTexto(resumen)}`, `TRIGGER:-PT${alarmaMin}M`, 'END:VALARM');
+  L.push('END:VEVENT');
+  return L;
+}
+function icsCalendario(nombre, eventos) {
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Agenda de Citas//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    `X-WR-CALNAME:${icsTexto(nombre)}`, `X-WR-TIMEZONE:${TZID}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
+    'X-PUBLISHED-TTL:PT1H', ...VTIMEZONE];
+  for (const e of eventos) L.push(...e);
+  L.push('END:VCALENDAR');
+  return L.map(icsPlegar).join('\r\n') + '\r\n';
+}
+function respIcs(texto, archivo) {
+  return new Response(texto, { headers: {
+    'content-type': 'text/calendar; charset=utf-8',
+    'content-disposition': `inline; filename="${archivo}"`,
+    'cache-control': 'no-store',
+  } });
+}
+function hora12(h) { const [a, b] = h.split(':').map(Number); return `${a % 12 || 12}:${String(b).padStart(2, '0')} ${a >= 12 ? 'p. m.' : 'a. m.'}`; }
+async function tokenCalendario(env, nuevo) {
+  let t = nuevo ? null : await env.AGENDA_KV.get('caltoken');
+  if (!t) {
+    const a = new Uint8Array(16); crypto.getRandomValues(a);
+    t = [...a].map((x) => x.toString(16).padStart(2, '0')).join('');
+    await env.AGENDA_KV.put('caltoken', t);
+  }
+  return t;
+}
+
 function limpiarTexto(v, max) {
   return String(v == null ? '' : v).slice(0, max);
 }
@@ -126,6 +197,7 @@ export async function onRequest({ request, env, params }) {
           hora: cita.hora,
           estado: cita.estado,
           aDomicilio: !!(cita.aDomicilio || cita.domicilio),
+          duracion: +cita.duracion || 60,
           fotos: await contarFotos(env, a),
           max: MAX_FOTOS,
           ubicacion: JSON.parse((await env.AGENDA_KV.get('ubic:' + a)) || 'null'),
@@ -155,6 +227,18 @@ export async function onRequest({ request, env, params }) {
         }
         return J({ ok: true, fotos: actuales + lista.length });
       }
+      if (m === 'GET' && b === 'ics') {
+        const negocio = limpiarTexto(doc.config && doc.config.negocio, 80) || 'Agenda de Citas';
+        const origen = new URL(request.url).origin;
+        const ev = icsEvento(cita, {
+          resumen: `${limpiarTexto(cita.servicio, 80)} · ${negocio}`,
+          descripcion: `Tu cita de ${limpiarTexto(cita.servicio, 80)} a las ${hora12(cita.hora)}.\nDetalles y fotos: ${origen}/c.html?t=${a}`,
+          url: `${origen}/c.html?t=${a}`,
+          alarmaMin: 60,
+        });
+        return respIcs(icsCalendario(negocio, [ev]), 'cita.ics');
+      }
+
       if (m === 'POST' && b === 'ubicacion') {
         if (cita.estado === 'cancelada') return J({ error: 'Esta cita fue cancelada.' }, 409);
         let body;
@@ -165,6 +249,35 @@ export async function onRequest({ request, env, params }) {
         return J({ ok: true, ubicacion: u });
       }
       return J({ error: 'No encontrado.' }, 404);
+    }
+
+    if (recurso === 'feed' && m === 'GET') {
+      const t = String(a || '').replace(/\.ics$/, '');
+      const guardado = await env.AGENDA_KV.get('caltoken');
+      if (!RE_CALTOKEN.test(t) || !guardado || !igual(t, guardado)) return new Response('No encontrado', { status: 404 });
+      const doc = (await leerDoc(env)) || { citas: [], config: {} };
+      const ubic = await todasUbicaciones(env);
+      const origen = new URL(request.url).origin;
+      const desde = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+      const negocio = limpiarTexto(doc.config && doc.config.negocio, 80) || 'Agenda de Citas';
+      const eventos = (doc.citas || []).filter((c) => c.estado !== 'cancelada' && c.fecha >= desde && /^\d{4}-\d{2}-\d{2}$/.test(c.fecha) && /^\d{2}:\d{2}$/.test(c.hora)).map((c) => {
+        const u = ubic[c.token];
+        const mapa = u ? (u.lat != null ? `https://www.google.com/maps/search/?api=1&query=${u.lat},${u.lng}` : u.link) : '';
+        const desc = [
+          c.telefono ? 'Teléfono: ' + c.telefono : '',
+          c.precio ? 'Precio: ₡' + Number(c.precio).toLocaleString('es-CR') : '',
+          c.domicilio ? 'Domicilio: ' + c.domicilio : (c.aDomicilio ? 'A domicilio' : ''),
+          mapa ? 'Ubicación: ' + mapa : '',
+          u && u.referencias ? 'Señas: ' + u.referencias : '',
+          c.notas ? 'Notas: ' + c.notas : '',
+          c.estado === 'realizada' ? 'Estado: realizada' : '',
+        ].filter(Boolean).join('\n');
+        return icsEvento(c, {
+          resumen: `${limpiarTexto(c.nombre, 80)} · ${limpiarTexto(c.servicio, 80)}`,
+          descripcion: desc, lugar: c.domicilio || '', alarmaMin: 30, url: origen + '/',
+        });
+      });
+      return respIcs(icsCalendario(negocio, eventos), 'agenda.ics');
     }
 
     // ---------- Privado ----------
@@ -228,6 +341,11 @@ export async function onRequest({ request, env, params }) {
         } while (cursor);
         return J({ ok: true });
       }
+    }
+
+    if (recurso === 'calendario') {
+      if (m === 'GET' && !a) return J({ token: await tokenCalendario(env, false) });
+      if (m === 'POST' && a === 'regenerar') return J({ token: await tokenCalendario(env, true) });
     }
 
     if (recurso === 'ubicacion' && RE_TOKEN.test(a || '') && m === 'DELETE') {

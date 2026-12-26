@@ -11,10 +11,14 @@ App para agendar citas de una manicurista (o cualquier persona que brinde servic
 - Horario configurable por día (abierto/cerrado, apertura y cierre) e intervalo entre horas (15, 30 o 60 min).
 - Botón de WhatsApp con mensaje listo (plantilla editable) que incluye el enlace para subir fotos.
 - Respaldo en JSON (citas, servicios y ajustes; sin fotos).
+- Check "A domicilio": muestra el campo de dirección y habilita en el enlace de la clienta la sección para enviar su ubicación.
+- Sincronizar calendario (Ajustes): enlace de suscripción secreto `/api/feed/<token>.ics` para iPhone, Google Calendar u Outlook. Se regenera desde Ajustes si se filtra. Incluye citas desde 60 días atrás, sin canceladas.
 
 **Página de la clienta** (`/c.html?t=<token>`)
 - Cada cita tiene un enlace único e imposible de adivinar (24 caracteres hexadecimales).
 - La clienta ve su servicio, fecha y hora, y sube hasta 8 fotos de diseños con un comentario. Las fotos se reducen en el celular (1280 px, JPEG) antes de enviarse.
+- Si la cita es a domicilio, envía su ubicación: GPS del celular o enlace de Waze / Google Maps (solo se aceptan esos dominios), más señas.
+- "Agregar a mi calendario": Google Calendar o archivo .ics (`/api/cita/<token>/ics`, con recordatorio 1 hora antes).
 - No ve el teléfono ni datos de otras clientas.
 
 ## Estructura
@@ -38,6 +42,10 @@ El proyecto se despliega como Worker (igual que Horas Extra). Cada `git push` a 
 - El KV `AGENDA_KV` está declarado en `wrangler.toml` con el ID del namespace (no se enlaza a mano en el panel, porque un despliegue borraría ese enlace).
 - Secreto `CLAVE_EDICION`: panel de Cloudflare > Workers & Pages > `agenda-citas` > Settings > Variables and Secrets > Add (tipo Secret). Es la clave de la prestadora; usar una larga.
 - Tras cambiar archivos de `public/`, subir el número `?v=N` en `index.html` y `c.html`.
+
+## Notas
+
+- Las horas de calendario usan la zona America/Costa_Rica (UTC-6) fija en la API.
 
 ## Notas de seguridad
 

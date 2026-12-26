@@ -536,6 +536,25 @@ $('#aj-negocio').addEventListener('change', (e) => {
 $('#aj-intervalo').addEventListener('change', (e) => { S.config.intervalo = +e.target.value; guardar(); });
 $('#aj-plantilla').addEventListener('change', (e) => { S.config.plantilla = e.target.value.trim() || PLANTILLA; guardar(); pintarVista(); });
 
+/* ---------- sincronizar calendario ---------- */
+function pintarEnlaceCal(t) {
+  const url = `${location.origin}/api/feed/${t}.ics`;
+  $('#cal-url').value = url;
+  $('#cal-webcal').href = url.replace(/^https?:/, 'webcal:');
+  $('#cal-gcal').href = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(url.replace(/^https?:/, 'webcal:'));
+  $('#cal-box').classList.remove('oculto');
+  $('#cal-mostrar').classList.add('oculto');
+}
+$('#cal-mostrar').addEventListener('click', async () => {
+  try { pintarEnlaceCal((await api('/api/calendario')).token); } catch (e) { toast(e.message, true); }
+});
+$('#cal-copiar').addEventListener('click', () => copiar($('#cal-url').value));
+$('#cal-regenerar').addEventListener('click', async () => {
+  if (!confirm('El enlace actual dejará de funcionar y tendrás que volver a suscribir tus calendarios. ¿Continuar?')) return;
+  try { pintarEnlaceCal((await api('/api/calendario/regenerar', { method: 'POST' })).token); toast('Enlace nuevo generado'); }
+  catch (e) { toast(e.message, true); }
+});
+
 /* ---------- respaldo ---------- */
 $('#exportar').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ config: S.config, citas: S.citas }, null, 1)], { type: 'application/json' });

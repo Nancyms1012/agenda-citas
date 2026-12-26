@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Agenda de Citas</title>
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 
@@ -117,6 +117,26 @@
         <textarea id="aj-plantilla" rows="5"></textarea>
       </div>
       <div class="tarjeta">
+        <h2>📅 Sincronizar con tu calendario</h2>
+        <p class="nota">Suscribí tu calendario del celular o la computadora a la agenda. Las citas nuevas, cambiadas o canceladas se actualizan solas. Google tarda varias horas en actualizar; en iPhone podés elegir cada cuánto.</p>
+        <button class="btn sec chico" id="cal-mostrar">Mostrar enlace de suscripción</button>
+        <div id="cal-box" class="oculto">
+          <input type="text" id="cal-url" readonly>
+          <div class="fila" style="margin-top:.5rem">
+            <button class="btn sec chico" id="cal-copiar">📋 Copiar enlace</button>
+            <a class="btn sec chico" id="cal-webcal">iPhone / Mac</a>
+            <a class="btn sec chico" id="cal-gcal" target="_blank" rel="noopener">Google Calendar</a>
+          </div>
+          <details class="ayuda"><summary>¿Cómo se agrega?</summary>
+            <p><strong>iPhone:</strong> tocá "iPhone / Mac" y confirmá "Suscribirse". Para que se actualice más seguido: Ajustes &gt; Calendario &gt; Cuentas &gt; Obtener datos.</p>
+            <p><strong>Google Calendar (Android):</strong> hay que hacerlo una vez desde una computadora: tocá "Google Calendar" (o en calendar.google.com: Otros calendarios &gt; + &gt; Desde URL y pegá el enlace). Luego aparece en el celular.</p>
+            <p><strong>Outlook:</strong> Agregar calendario &gt; Suscribirse desde la web y pegá el enlace.</p>
+          </details>
+          <p class="nota">⚠️ Quien tenga este enlace puede ver tus citas (nombres, teléfonos y direcciones). No lo compartas. Si se filtró, generá uno nuevo y volvé a suscribirte.</p>
+          <button class="btn rojo chico" id="cal-regenerar">Generar enlace nuevo</button>
+        </div>
+      </div>
+      <div class="tarjeta">
         <h2>Respaldo</h2>
         <p class="nota">Incluye citas, servicios y ajustes. Las fotos no van en el respaldo.</p>
         <div class="fila">
@@ -190,6 +210,6 @@
   <div class="fila" style="justify-content:flex-end"><button class="btn sec" id="fotos-cerrar">Cerrar</button></div>
 </dialog>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
