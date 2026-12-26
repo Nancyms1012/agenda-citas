@@ -119,7 +119,7 @@ function mostrarLogin(msg) {
 }
 $('#form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
-  clave = $('#clave').value;
+  clave = $('#clave').value.trim();
   $('#login-error').textContent = '';
   try {
     await cargar();

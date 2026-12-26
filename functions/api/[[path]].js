@@ -120,7 +120,7 @@ export async function onRequest({ request, env, params }) {
     }
 
     // ---------- Privado ----------
-    if (!igual(request.headers.get('x-clave') || '', env.CLAVE_EDICION)) return J({ error: 'Clave incorrecta.' }, 401);
+    if (!igual((request.headers.get('x-clave') || '').trim(), String(env.CLAVE_EDICION).trim())) return J({ error: 'Clave incorrecta.' }, 401);
 
     if (recurso === 'data') {
       if (m === 'GET') {
