@@ -9,3 +9,7 @@ cp "functions/api/[[path]].js" pruebas/api.mjs
 bash -lc 'node pruebas/cuentas.mjs'
 ```
 Debe imprimir solo líneas `ok`.
+
+`borrado-dom.mjs` prueba con jsdom los botones "Borrar todas las citas y fotos" (Ajustes) y "Borrar datos de antes" (admin).
+Necesita `jsdom` (`npm install jsdom@24` en una carpeta temporal; no se instala en el repo).
+`cuentas.mjs` ahora tiene 90 pruebas.

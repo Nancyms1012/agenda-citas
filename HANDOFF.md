@@ -23,11 +23,11 @@ public/c.html, c.js        página de la clienta para una cita (c.html?t=<token>
 public/banner.js           banner y tema de colores (c, s y vista previa en Ajustes)
 public/manifest.webmanifest, public/icons/   web app instalable
 public/styles.css, public/_headers
-pruebas/cuentas.mjs        70 pruebas de la API con KV simulado (ver pruebas/README.md)
+pruebas/cuentas.mjs        90 pruebas de la API con KV simulado (ver pruebas/README.md)
 COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=14`, `app.js?v=13`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=4`, `admin.js?v=1`. **Subirlas en cada cambio**.
+Versiones de caché actuales: `styles.css?v=14`, `app.js?v=14`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=4`, `admin.js?v=2`. **Subirlas en cada cambio**.
 
 ## 3. Configuración de Cloudflare
 
@@ -79,9 +79,15 @@ Admin (`x-clave`): `GET /api/admin/estado`, `POST|DELETE /api/admin/invitaciones
 
 Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal del día, citas (servicio, horario, traslapes, a domicilio con dirección, estado, notas), WhatsApp (`whatsapp://send`, plantilla editable), fotos y ubicación de la clienta, Solicitudes (agendar por opción, fotos y ubicación pasan a la cita), Servicios, Ajustes (banner y colores, horario, plantilla, calendario sincronizado, respaldo JSON sin fotos), web app para iPhone. Nuevo en Ajustes: **Tu cuenta** (correo, cambiar enlace, cambiar contraseña, cerrar sesión). El enlace público que se copia es `https://<dominio>/<enlace>`.
 
+## 6b. Borrar datos de prueba
+
+- **Ajustes > Borrar citas y fotos** (`POST /api/cuenta/vaciar {confirmar:'BORRAR'}`): borra citas, fotos (`foto:`, `fsol:`), ubicaciones, solicitudes y los `tok:` de la cuenta; **conserva** servicios, horario, banner, colores y la cuenta. Por tandas (150 citas + 150 claves por llamada; el cliente repite mientras `pendiente:true`). Usa la clave temporal `limpiar` para los tokens pendientes.
+- **admin.html > Borrar datos de antes** (`POST /api/admin/borrar-antes {confirmar:'BORRAR'}`): borra la agenda de antes de las cuentas (si no se migró), sus fotos/solicitudes y `respaldo:agenda-antes-de-cuentas`. No toca cuentas. Se niega si hay una migración empezada.
+- Ambos exigen escribir BORRAR. No hay deshacer: exportar respaldo antes (el respaldo no incluye fotos).
+
 ## 7. Probado / no probado
 
-- `pruebas/cuentas.mjs`: 70 pruebas de la API (todas ok).
+- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs`: botones de borrado con jsdom.
 - Navegador de prueba (Playwright con fetch simulado): entrar, crear cuenta (código malo, enlace automático desde el nombre), sesión en encabezado, cuenta en Ajustes, olvidé contraseña sin correo, administración (clave mala, migración por tandas, cuentas e invitaciones), página pública por enlace (bueno, inexistente, incompleto).
 - `wrangler deploy --dry-run` ok.
 - **NO probado en producción** ni en celular real: todo lo de cuentas, la redirección `/<enlace>`, el correo de Resend, el vencimiento real de KV.

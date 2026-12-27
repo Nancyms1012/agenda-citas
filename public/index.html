@@ -247,7 +247,13 @@
           <input type="file" id="archivo-import" accept=".json,application/json" class="oculto">
         </div>
       </div>
-      <div class="tarjeta">
+            <div class="tarjeta">
+        <h2>Borrar citas y fotos</h2>
+        <p class="nota">Borra <strong>todas</strong> tus citas, fotos de referencia, solicitudes y ubicaciones de clientas. Se conservan tus servicios, horario, banner, colores y tu cuenta. No se puede deshacer. Si querés guardar las citas, exportá antes un respaldo (arriba).</p>
+        <button class="btn rojo chico" id="vaciar">Borrar todas las citas y fotos</button>
+        <p class="nota" id="vaciar-msg"></p>
+      </div>
+<div class="tarjeta">
         <h2>Tu cuenta</h2>
         <p class="nota">Correo: <strong id="cu-email"></strong></p>
         <label for="cu-enlace">Tu enlace para las clientas</label>
@@ -324,6 +330,6 @@
 </dialog>
 
 <script src="banner.js?v=4"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

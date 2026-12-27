@@ -9,7 +9,7 @@
 //
 // Cuenta (sin sesión): POST /api/auth/registro | login | olvido | restablecer
 // Cuenta (Authorization: Bearer <sesión>): POST /api/auth/salir, GET /api/cuenta,
-//   PUT /api/cuenta/enlace, POST /api/cuenta/clave, y todo lo de la agenda:
+//   PUT /api/cuenta/enlace, POST /api/cuenta/clave, POST /api/cuenta/vaciar {confirmar:'BORRAR'}, y todo lo de la agenda:
 //   GET|PUT /api/data, GET|DELETE /api/fotos/:token[/:id], GET /api/solicitudes,
 //   GET /api/solicitudes/:id/fotos, DELETE /api/solicitudes/:id, POST /api/solicitudes/:id/convertir,
 //   DELETE /api/ubicacion/:token, GET /api/calendario, POST /api/calendario/regenerar
@@ -611,6 +611,28 @@ export async function onRequest({ request, env, params }) {
         yo.slug = slug; delete yo._ses; await guardarUsuario(env, yo);
         return J({ ok: true, enlace: slug });
       }
+      // Borra citas, fotos, solicitudes y ubicaciones; conserva servicios, banner, colores y horario. Por tandas.
+      if (m === 'POST' && a === 'vaciar') {
+        const body = await leerJSON(request);
+        if (!body || body.confirmar !== 'BORRAR') return J({ error: 'Para borrar, escribí BORRAR.' }, 400);
+        const doc = await leerDoc(kv);
+        if (doc && (doc.citas || []).length) {
+          await kv.put('limpiar', JSON.stringify(doc.citas.map((c) => c.token)));
+          await kv.put('agenda', JSON.stringify({ rev: (doc.rev || 0) + 1, config: doc.config, citas: [] }));
+        }
+        const pend = JSON.parse((await kv.get('limpiar')) || '[]');
+        const lote = pend.splice(0, 150);
+        for (const t of lote) await KV.delete('tok:' + t);
+        if (pend.length) await kv.put('limpiar', JSON.stringify(pend)); else await kv.delete('limpiar');
+        let borradas = lote.length;
+        for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) {
+          if (borradas >= 300) break;
+          for (const k of await kv.claves(pre, 300 - borradas)) { await kv.delete(k); borradas++; }
+        }
+        let pendiente = pend.length > 0;
+        for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) if (!pendiente && (await kv.claves(pre, 1)).length) pendiente = true;
+        return J({ ok: true, pendiente, borradas });
+      }
       if (m === 'POST' && a === 'clave') {
         const body = await leerJSON(request);
         if (!body || typeof body.actual !== 'string' || !igual(await hashClave(body.actual, yo.salt), yo.hash)) return J({ error: 'La contraseña actual no es correcta.' }, 400);
@@ -738,6 +760,7 @@ export async function onRequest({ request, env, params }) {
    POST   /api/admin/usuarios/:uid/estado {estado: activo|suspendido}
    POST   /api/admin/usuarios/:uid/reset        enlace para elegir contraseña nueva (1 hora)
    POST   /api/admin/usuarios/:uid/borrar {confirmar: correo}   por tandas: repetir mientras pendiente
+   POST   /api/admin/borrar-antes {confirmar}    borra para siempre la agenda de antes y su respaldo, por tandas
    POST   /api/admin/migrar {uid}               pasa los datos de antes (una sola agenda) a una cuenta, por tandas */
 const LETRAS_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I
 function nuevoCodigo() {
@@ -776,7 +799,7 @@ async function rutaAdmin(request, env, partes, origen) {
     return J({
       usuarios: usuarios.sort((x, y) => x.creado - y.creado),
       invitaciones: invitaciones.sort((x, y) => x.creado - y.creado),
-      legado: { hay: !!viejo, citas: viejo ? (viejo.citas || []).length : 0, negocio: viejo && viejo.config ? viejo.config.negocio || '' : '', migrado: await KV.get('migrado'), enCurso: JSON.parse((await KV.get('mig')) || 'null') },
+      legado: { hay: !!viejo, respaldo: !!(await KV.get('respaldo:agenda-antes-de-cuentas')), citas: viejo ? (viejo.citas || []).length : 0, negocio: viejo && viejo.config ? viejo.config.negocio || '' : '', migrado: await KV.get('migrado'), enCurso: JSON.parse((await KV.get('mig')) || 'null') },
       correo: !!env.RESEND_API_KEY,
     });
   }
@@ -822,6 +845,23 @@ async function rutaAdmin(request, env, partes, origen) {
       await KV.delete('user:' + u.uid);
       return J({ ok: true, pendiente: false });
     }
+  }
+
+  // Borra para siempre la agenda de antes de las cuentas (y su respaldo). Por tandas. No toca las cuentas.
+  if (r1 === 'borrar-antes' && m === 'POST') {
+    const body = (await leerJSON(request)) || {};
+    if (body.confirmar !== 'BORRAR') return J({ error: 'Para borrar, escribí BORRAR.' }, 400);
+    if (await KV.get('mig')) return J({ error: 'Hay un traspaso a una cuenta empezado. Terminalo primero.' }, 409);
+    const viejoKV = almacen(env, '');
+    let borradas = 0;
+    for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) {
+      if (borradas >= 300) break;
+      for (const k of await viejoKV.claves(pre, 300 - borradas)) { await KV.delete(k); borradas++; }
+    }
+    let pendiente = false;
+    for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) if (!pendiente && (await viejoKV.claves(pre, 1)).length) pendiente = true;
+    if (!pendiente) for (const k of ['agenda', 'caltoken', 'respaldo:agenda-antes-de-cuentas']) await KV.delete(k);
+    return J({ ok: true, pendiente, borradas });
   }
 
   if (r1 === 'migrar' && m === 'POST') {

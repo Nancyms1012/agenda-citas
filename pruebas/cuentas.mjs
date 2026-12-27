@@ -123,4 +123,43 @@ ok(!j.pendiente&&![...store.keys()].some(k=>k.startsWith(`u:${uid2}:`))&&!store.
 [,j]=await call('GET','/api/admin/estado',null,A); ok(j.usuarios.length===1&&j.usuarios[0].citas===2&&j.invitaciones.length===0&&j.legado.migrado===uid1,'estado final del admin');
 for(let i=0;i<10;i++) await call('GET','/api/admin/estado',null,{'x-clave':'x'});
 [s]=await call('GET','/api/admin/estado',null,A); ok(s===429,'admin bloqueado tras 10 intentos');
+
+// --- vaciar la cuenta (borrar citas y fotos de prueba) y borrar datos de antes
+store.delete('intentos:admin'); store.delete('intentos:inv'); // las pruebas anteriores los bloquearon a propósito
+[,j]=await call('POST','/api/admin/invitaciones',{nota:'Eva'},A); const invE=j.codigo;
+[,j]=await call('POST','/api/admin/invitaciones',{nota:'Otra'},A); const invO=j.codigo;
+[,j]=await call('POST','/api/auth/registro',{codigo:invE,email:'eva@x.com',clave:'eva-clave-1',negocio:'Cejas Eva',enlace:'eva'}); const sesE=j.sesion, uidE=j.cuenta.uid;
+[,j]=await call('POST','/api/auth/registro',{codigo:invO,email:'otra@x.com',clave:'otra-clave-1',negocio:'Otra',enlace:'otra'}); const sesO=j.sesion, uidO=j.cuenta.uid;
+const tk=(i)=>i.toString(16).padStart(24,'0');
+const citasE=Array.from({length:200},(_,i)=>({token:tk(i+1),nombre:'C'+i,fecha:dia(3),hora:'09:00',duracion:60,estado:'pendiente'}));
+const cfgE={negocio:'Cejas Eva',servicios:[{id:'s9',nombre:'Cejas',precio:5000,duracion:30}],horario:{1:{abierto:true,desde:'09:00',hasta:'17:00'}},perfil:{titulo:'Eva',color:'#112233'}};
+[s]=await call('PUT','/api/data',{rev:0,config:cfgE,citas:citasE},S(sesE)); ok(s===200,'Eva guarda 200 citas');
+for(let i=1;i<=20;i++){ await call('POST',`/api/cita/${tk(i)}/fotos`,{fotos:[F]}); await call('POST',`/api/cita/${tk(i)}/ubicacion`,{link:'https://waze.com/ul/x'}); }
+await call('POST','/api/solicitud/eva',{nombre:'Carla',telefono:'8777-6666',servicioId:'s9',opciones:[{fecha:dia(2),hora:'10:00'}],fotos:[F]});
+await call('PUT','/api/data',{rev:0,config:{negocio:'Otra'},citas:[{token:'f'.repeat(24),nombre:'No tocar',fecha:dia(3),hora:'09:00',duracion:60,estado:'pendiente'}]},S(sesO));
+await call('POST',`/api/cita/${'f'.repeat(24)}/fotos`,{fotos:[F]});
+[s]=await call('POST','/api/cuenta/vaciar',{confirmar:'borrar'},S(sesE)); ok(s===400,'vaciar exige escribir BORRAR');
+[s]=await call('POST','/api/cuenta/vaciar',{confirmar:'BORRAR'}); ok(s===401,'vaciar exige sesión');
+const antesE=[...store.keys()].filter(k=>k.startsWith(`u:${uidE}:`)).length; ok(antesE>40,'Eva tiene datos ('+antesE+' claves)');
+vueltas=0; do { [s,j]=await call('POST','/api/cuenta/vaciar',{confirmar:'BORRAR'},S(sesE)); vueltas++; } while(j.pendiente&&vueltas<30);
+ok(s===200&&!j.pendiente&&vueltas>=2,'vaciar por tandas ('+vueltas+' llamadas)');
+[,j]=await call('GET','/api/data',null,S(sesE)); ok(j.citas.length===0&&j.config.negocio==='Cejas Eva'&&j.config.servicios[0].nombre==='Cejas'&&j.config.perfil.titulo==='Eva','sin citas, pero conserva servicios, banner y ajustes');
+ok(Object.keys(j.fotos).length===0&&Object.keys(j.ubicaciones).length===0&&j.solicitudes.length===0,'sin fotos, ubicaciones ni solicitudes');
+ok(![...store.keys()].some(k=>k.startsWith('tok:')&&store.get(k).v===uidE),'sin enlaces de citas de Eva');
+ok([...store.keys()].filter(k=>k.startsWith(`u:${uidE}:`)).sort().join()===[`u:${uidE}:agenda`].join()||[...store.keys()].filter(k=>k.startsWith(`u:${uidE}:`)).every(k=>/:(agenda|caltoken)$/.test(k)),'solo queda la agenda vacía');
+[s]=await call('GET','/api/cita/'+tk(1)); ok(s===404,'el enlace de una cita borrada ya no existe');
+[,j]=await call('GET','/api/data',null,S(sesO)); ok(j.citas.length===1&&j.fotos['f'.repeat(24)]===1,'la otra cuenta no se tocó');
+[s]=await call('GET','/api/publico/eva'); ok(s===200,'la página para pedir cita de Eva sigue');
+[s]=await call('PUT','/api/data',{rev:j.rev,config:cfgE,citas:[]},S(sesE)); // rev viejo del cliente
+[,j]=await call('GET','/api/data',null,S(sesE)); [s]=await call('PUT','/api/data',{rev:j.rev,config:j.config,citas:[{token:tk(1),nombre:'Nueva',fecha:dia(4),hora:'10:00',duracion:30,estado:'pendiente'}]},S(sesE)); ok(s===200,'puede volver a usar los mismos tokens después de vaciar');
+
+store.set('agenda',{v:JSON.stringify({rev:1,config:{},citas:[{token:'a'.repeat(24)}]})}); store.set('foto:'+'a'.repeat(24)+':1-a',{v:'{}'}); store.set('caltoken',{v:'1'.repeat(32)}); store.set('sol:1',{v:'{}'}); store.set('fsol:1:1',{v:'{}'});
+[s]=await call('POST','/api/admin/borrar-antes',{confirmar:'si'},A); ok(s===400,'borrar-antes exige BORRAR');
+[s]=await call('POST','/api/admin/borrar-antes',{confirmar:'BORRAR'}); ok(s===401,'borrar-antes exige clave de administradora');
+[,j]=await call('GET','/api/admin/estado',null,A); ok(j.legado.respaldo===true,'estado indica que hay respaldo de antes');
+vueltas=0; do { [s,j]=await call('POST','/api/admin/borrar-antes',{confirmar:'BORRAR'},A); vueltas++; } while(j.pendiente&&vueltas<10);
+ok(s===200&&!j.pendiente,'datos de antes borrados');
+ok(!['agenda','caltoken','respaldo:agenda-antes-de-cuentas','sol:1','fsol:1:1','foto:'+'a'.repeat(24)+':1-a'].some(k=>store.has(k)),'ya no queda nada de antes');
+[,j]=await call('GET','/api/admin/estado',null,A); ok(j.legado.hay===false&&j.legado.respaldo===false&&j.usuarios.length>=3,'las cuentas siguen');
+[s]=await call('POST','/api/auth/login',{email:'nancy@correo.com',clave:'nueva-clave-1'}); ok(s===200,'las cuentas siguen entrando');
 console.log('operaciones KV totales:',ops);

@@ -786,6 +786,23 @@ function reducirImagen(file, max, calidad) {
   });
 }
 
+/* ---------- borrar citas y fotos (datos de prueba) ---------- */
+$('#vaciar').addEventListener('click', async () => {
+  const n = S.citas.length, f = Object.values(S.fotos).reduce((x, y) => x + y, 0);
+  const txt = prompt(`Vas a borrar para siempre ${n} citas, ${f} fotos y ${S.sol.length} solicitudes.\nSe conservan servicios, horario, banner y colores.\n\nPara confirmar, escribí BORRAR:`);
+  if (txt == null) return;
+  if (txt.trim() !== 'BORRAR') { toast('No se borró nada: hay que escribir BORRAR', true); return; }
+  $('#vaciar').disabled = true;
+  const msg = $('#vaciar-msg'); let total = 0;
+  try {
+    let j;
+    do { j = await api('/api/cuenta/vaciar', { method: 'POST', body: { confirmar: 'BORRAR' } }); total += j.borradas || 0; msg.textContent = 'Borrando… ' + total; } while (j.pendiente);
+    await cargar(); // vuelve a leer la cuenta ya vacía
+    msg.textContent = ''; toast('Listo: citas y fotos borradas');
+  } catch (e) { toast(e.message, true); msg.textContent = e.message; }
+  $('#vaciar').disabled = false;
+});
+
 /* ---------- respaldo ---------- */
 $('#exportar').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ config: S.config, citas: S.citas }, null, 1)], { type: 'application/json' });

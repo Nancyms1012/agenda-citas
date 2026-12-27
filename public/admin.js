@@ -70,6 +70,15 @@ function pintar() {
     $('#legado-pasar').disabled = !activas.length;
     if (L.enCurso) $('#legado-progreso').textContent = 'Hay un traspaso empezado. Tocá "Pasar datos" para terminarlo.';
   }
+  // borrar datos de antes
+  const hayAntes = L.hay || L.respaldo;
+  $('#t-antes').classList.toggle('oculto', !hayAntes);
+  if (hayAntes) {
+    $('#antes-info').textContent = (L.hay
+      ? `Hay una agenda de antes de las cuentas con ${L.citas} citas${L.migrado ? '' : ', que todavía no pasaste a ninguna cuenta'}, con sus fotos y solicitudes.`
+      : '') + (L.respaldo ? ' Hay además un respaldo guardado de la agenda de antes (se creó al pasarla a una cuenta).' : '')
+      + ' Si es de prueba, podés borrarlo. Las cuentas no se tocan. No se puede deshacer.';
+  }
   $('#correo-info').textContent = E.correo
     ? 'Activado: quien olvide su contraseña recibe un enlace por correo (Resend).'
     : 'No activado: quien olvide su contraseña te tiene que pedir un enlace (botón "Enlace para contraseña nueva" en su cuenta). Para activarlo, agregá en Cloudflare el secreto RESEND_API_KEY.';
@@ -126,3 +135,17 @@ $('#legado-pasar').addEventListener('click', async () => {
 });
 
 if (clave) cargar().catch((e) => login(e.status === 401 ? 'Clave incorrecta.' : e.message)); else login();
+
+$('#antes-borrar').addEventListener('click', async () => {
+  const t = prompt('Esto borra para siempre la agenda de antes de las cuentas (citas, fotos, solicitudes y su respaldo). Las cuentas no se tocan.\n\nPara confirmar, escribí BORRAR:');
+  if (t == null) return;
+  if (t.trim() !== 'BORRAR') { toast('No se borró nada: hay que escribir BORRAR', true); return; }
+  $('#antes-borrar').disabled = true;
+  let total = 0;
+  try {
+    let r;
+    do { r = await api('borrar-antes', { method: 'POST', body: { confirmar: 'BORRAR' } }); total += r.borradas || 0; $('#antes-msg').textContent = 'Borrando… ' + total; } while (r.pendiente);
+    $('#antes-msg').textContent = ''; toast('Datos de antes borrados'); await cargar();
+  } catch (e) { toast(e.message, true); $('#antes-msg').textContent = e.message; }
+  $('#antes-borrar').disabled = false;
+});
