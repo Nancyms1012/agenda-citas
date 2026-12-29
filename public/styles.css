@@ -198,3 +198,10 @@ label.izq{text-align:left}
 .enlace-fila{flex-wrap:wrap}
 .enlace-fila .enlace-base{width:100%;max-width:100%;padding:.4rem .7rem 0;font-size:.78rem;overflow-wrap:anywhere;white-space:normal}
 .enlace-fila .enlace-base::after{content:"…"}
+
+/* Botón Ver/Ocultar en contraseñas */
+.pass-fila{position:relative}
+form.auth .pass-fila{margin-top:.5rem}
+.pass-fila input{padding-right:5rem}
+.pass-ver{position:absolute;right:.3rem;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--rosa-osc);font-weight:700;font-size:.85rem;padding:.5rem .6rem;cursor:pointer;border-radius:8px}
+.pass-ver:hover{background:var(--rosa-claro)}

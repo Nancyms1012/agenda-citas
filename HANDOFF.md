@@ -20,6 +20,7 @@ public/index.html, app.js  panel de cada profesional (entrar / crear cuenta / ol
 public/admin.html, admin.js  administración (clave CLAVE_EDICION): invitaciones, cuentas, migración
 public/s.html, s.js        página pública para pedir cita (s.html?u=<enlace>)
 public/c.html, c.js        página de la clienta para una cita (c.html?t=<token>)
+public/ver-clave.js        botón Ver/Ocultar en todos los campos de contraseña (panel y admin)
 public/banner.js           banner y tema de colores (c, s y vista previa en Ajustes)
 public/manifest.webmanifest, public/icons/   web app instalable
 public/styles.css, public/_headers
@@ -27,7 +28,7 @@ pruebas/cuentas.mjs        90 pruebas de la API con KV simulado (ver pruebas/REA
 COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=14`, `app.js?v=14`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=4`, `admin.js?v=2`. **Subirlas en cada cambio**.
+Versiones de caché actuales: `styles.css?v=15`, `app.js?v=15`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=4`, `admin.js?v=3`, `ver-clave.js?v=1`. **Subirlas en cada cambio**.
 
 ## 3. Configuración de Cloudflare
 
@@ -87,7 +88,7 @@ Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal 
 
 ## 7. Probado / no probado
 
-- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs`: botones de borrado con jsdom.
+- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`: botones de borrado y Ver/Ocultar contraseña con jsdom.
 - Navegador de prueba (Playwright con fetch simulado): entrar, crear cuenta (código malo, enlace automático desde el nombre), sesión en encabezado, cuenta en Ajustes, olvidé contraseña sin correo, administración (clave mala, migración por tandas, cuentas e invitaciones), página pública por enlace (bueno, inexistente, incompleto).
 - `wrangler deploy --dry-run` ok.
 - **NO probado en producción** ni en celular real: todo lo de cuentas, la redirección `/<enlace>`, el correo de Resend, el vencimiento real de KV.
