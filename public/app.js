@@ -225,7 +225,7 @@ document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('
 function pintarTodo() {
   document.title = S.config.negocio;
   $('#titulo-negocio').textContent = S.config.negocio;
-  pintarVista(); pintarServicios(); pintarAjustes(); pintarSolicitudes(); pintarCuenta();
+  pintarCabecera(); pintarVista(); pintarServicios(); pintarAjustes(); pintarSolicitudes(); pintarCuenta();
 }
 
 /* ---------- calendario ---------- */
@@ -734,7 +734,14 @@ $('#sol-recargar').addEventListener('click', async () => {
 const CAMPOS_PERFIL = { 'pf-titulo': 'titulo', 'pf-subtitulo': 'subtitulo', 'pf-tel': 'telefono', 'pf-ig': 'instagram', 'pf-zona': 'zona',
   'pf-color': 'color', 'pf-colorTexto': 'colorTexto', 'pf-fondo': 'fondo', 'pf-tarjeta': 'tarjeta', 'pf-letras': 'letras', 'pf-acento': 'acento' };
 const COLORES = ['color', 'colorTexto', 'fondo', 'tarjeta', 'letras', 'acento'];
-function pintarPrevia() { pintarBanner($('#prev-banner'), perfilVista()); aplicarTema($('#prev-pagina'), S.config.perfil); }
+function pintarPrevia() { pintarBanner($('#prev-banner'), perfilVista()); aplicarTema($('#prev-pagina'), S.config.perfil); pintarCabecera(); }
+/* La barra superior del panel usa el color y las letras del banner */
+function pintarCabecera() {
+  const t = tema(S.config && S.config.perfil);
+  const h = document.querySelector('header.top');
+  h.style.background = t.color; h.style.color = t.colorTexto;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t.color;
+}
 function perfilVista() { return Object.assign({ negocio: S.config.negocio }, S.config.perfil); }
 function pintarPerfil() {
   const p = S.config.perfil;
