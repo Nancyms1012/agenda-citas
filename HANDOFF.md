@@ -80,6 +80,10 @@ Admin (`x-clave`): `GET /api/admin/estado`, `POST|DELETE /api/admin/invitaciones
 
 Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal del día, citas (servicio, horario, traslapes, a domicilio con dirección, estado, notas), WhatsApp (`whatsapp://send`, plantilla editable), fotos y ubicación de la clienta, Solicitudes (agendar por opción, fotos y ubicación pasan a la cita), Servicios, Ajustes (banner y colores, horario, plantilla, calendario sincronizado, respaldo JSON sin fotos), web app para iPhone. Nuevo en Ajustes: **Tu cuenta** (correo, cambiar enlace, cambiar contraseña, cerrar sesión). El enlace público que se copia es `https://<dominio>/<enlace>`.
 
+## 6a. Colores
+
+El tema completo (fondo, recuadros, letras, botones) aplica solo a las páginas públicas (`banner.js` `aplicarTema`). En el panel, la **barra superior** usa el color y las letras del banner (`pintarCabecera()` en app.js; también el `theme-color` del navegador) y cambia en vivo al elegir colores en Ajustes. El resto del panel sigue rosa.
+
 ## 6b. Borrar datos de prueba
 
 - **Ajustes > Borrar citas y fotos** (`POST /api/cuenta/vaciar {confirmar:'BORRAR'}`): borra citas, fotos (`foto:`, `fsol:`), ubicaciones, solicitudes y los `tok:` de la cuenta; **conserva** servicios, horario, banner, colores y la cuenta. Por tandas (150 citas + 150 claves por llamada; el cliente repite mientras `pendiente:true`). Usa la clave temporal `limpiar` para los tokens pendientes.
