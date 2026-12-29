@@ -61,6 +61,7 @@ function aplicarTema(el, p) {
   s.setProperty('--rosa-osc', mezclar(t.acento, '#000000', 0.25));
   s.setProperty('--rosa-claro', mezclar(t.acento, '#ffffff', 0.86));
   s.setProperty('--rosa-medio', mezclar(t.acento, '#ffffff', 0.7));
+  s.setProperty('--campo', '#ffffff'); s.setProperty('--campo-texto', '#2b2430'); // los campos de las páginas públicas siempre claros
 }
 /* Páginas públicas: aplica el tema a toda la página */
 function colorPagina(p) { aplicarTema(document.documentElement, p); }

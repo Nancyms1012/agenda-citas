@@ -14,7 +14,8 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Agenda de Citas</title>
-<link rel="stylesheet" href="styles.css?v=15">
+<script src="modo.js?v=1"></script>
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 
@@ -152,6 +153,15 @@
 
     <!-- Ajustes -->
     <section id="v-ajustes" class="vista">
+      <div class="tarjeta modo-tarjeta">
+        <h2>Apariencia del panel</h2>
+        <p class="nota">Claro, oscuro o igual que tu dispositivo. Se guarda en este dispositivo.</p>
+        <div class="seg" id="seg-modo">
+          <button type="button" data-modo="claro">Claro</button>
+          <button type="button" data-modo="oscuro">Oscuro</button>
+          <button type="button" data-modo="auto">Automático</button>
+        </div>
+      </div>
       <div class="tarjeta">
         <h2>Negocio</h2>
         <label for="aj-negocio">Nombre del negocio</label>
@@ -190,6 +200,11 @@
           <label>Fondo de los recuadros <input type="color" id="pf-tarjeta"></label>
           <label>Letras de la página <input type="color" id="pf-letras"></label>
           <label>Botones <input type="color" id="pf-acento"></label>
+        </div>
+        <p class="nota" style="margin-top:.8rem">Fondo de las páginas de tus clientas:</p>
+        <div class="fila">
+          <button type="button" class="btn sec chico" id="pf-claras">Páginas claras</button>
+          <button type="button" class="btn sec chico" id="pf-oscuras">Páginas oscuras</button>
         </div>
         <button type="button" class="btn sec chico" id="pf-reset" style="margin-top:.5rem">Restablecer colores</button>
         <label>Vista previa</label>
@@ -329,8 +344,8 @@
   <div class="fila" style="justify-content:flex-end"><button class="btn sec" id="fotos-cerrar">Cerrar</button></div>
 </dialog>
 
-<script src="banner.js?v=4"></script>
+<script src="banner.js?v=5"></script>
 <script src="ver-clave.js?v=1"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

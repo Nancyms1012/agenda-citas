@@ -584,6 +584,7 @@ $('#add-servicio').addEventListener('click', () => {
 
 /* ---------- ajustes ---------- */
 function pintarAjustes() {
+  pintarModo();
   pintarPerfil();
   $('#aj-negocio').value = S.config.negocio;
   $('#aj-intervalo').value = String(S.config.intervalo);
@@ -762,6 +763,13 @@ for (const [id, k] of Object.entries(CAMPOS_PERFIL)) {
   });
 }
 $('#pf-activas').addEventListener('change', (e) => { S.config.solicitudesActivas = e.target.checked; guardar(); pintarSolicitudes(); });
+function pintarModo() {
+  const m = window.modoPanel ? window.modoPanel.get() : 'claro';
+  document.querySelectorAll('#seg-modo button').forEach((b) => b.classList.toggle('activa', b.dataset.modo === m));
+}
+document.querySelectorAll('#seg-modo button').forEach((b) => b.addEventListener('click', () => { window.modoPanel.set(b.dataset.modo); pintarModo(); }));
+$('#pf-claras').addEventListener('click', () => { ['fondo', 'tarjeta', 'letras'].forEach((k) => delete S.config.perfil[k]); guardar(); pintarPerfil(); });
+$('#pf-oscuras').addEventListener('click', () => { Object.assign(S.config.perfil, { fondo: '#15121a', tarjeta: '#221e2a', letras: '#f2eef6' }); guardar(); pintarPerfil(); });
 $('#pf-reset').addEventListener('click', () => {
   COLORES.forEach((k) => delete S.config.perfil[k]);
   guardar(); pintarPerfil();

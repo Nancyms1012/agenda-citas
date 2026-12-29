@@ -20,6 +20,7 @@ public/index.html, app.js  panel de cada profesional (entrar / crear cuenta / ol
 public/admin.html, admin.js  administración (clave CLAVE_EDICION): invitaciones, cuentas, migración
 public/s.html, s.js        página pública para pedir cita (s.html?u=<enlace>)
 public/c.html, c.js        página de la clienta para una cita (c.html?t=<token>)
+public/modo.js             modo claro / oscuro / automático del panel (localStorage 'agenda_modo', atributo data-modo en <html>)
 public/ver-clave.js        botón Ver/Ocultar en todos los campos de contraseña (panel y admin)
 public/banner.js           banner y tema de colores (c, s y vista previa en Ajustes)
 public/manifest.webmanifest, public/icons/   web app instalable
@@ -28,7 +29,7 @@ pruebas/cuentas.mjs        90 pruebas de la API con KV simulado (ver pruebas/REA
 COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=15`, `app.js?v=16`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=4`, `admin.js?v=3`, `ver-clave.js?v=1`. **Subirlas en cada cambio**.
+Versiones de caché actuales: `styles.css?v=16`, `app.js?v=17`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=5`, `admin.js?v=3`, `ver-clave.js?v=1`, `modo.js?v=1`. **Subirlas en cada cambio**.
 
 ## 3. Configuración de Cloudflare
 
@@ -84,6 +85,11 @@ Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal 
 
 El tema completo (fondo, recuadros, letras, botones) aplica solo a las páginas públicas (`banner.js` `aplicarTema`). En el panel, la **barra superior** usa el color y las letras del banner (`pintarCabecera()` en app.js; también el `theme-color` del navegador) y cambia en vivo al elegir colores en Ajustes. El resto del panel sigue rosa.
 
+## 6a-bis. Modo claro / oscuro
+
+- **Panel y administración**: Ajustes > *Apariencia del panel* (Claro / Oscuro / Automático según el dispositivo). Se guarda **en cada dispositivo** (`localStorage 'agenda_modo'`, por defecto claro). `modo.js` va en el `<head>` para evitar el parpadeo y pone `data-modo` en `<html>`; `styles.css` define el bloque `html[data-modo="oscuro"]`. Los colores del panel que antes eran fijos ahora son variables (`--superficie`, `--superficie-2/3`, `--campo`, `--campo-texto`, `--apagado`, `--verde-bg`, `--verde-borde`) con valor claro por defecto: **si se agrega una variable nueva, definirla también en el bloque oscuro**.
+- **Páginas de las clientas**: no siguen el modo del dispositivo de la clienta; las controla la profesional con los colores (Ajustes > Colores) y los atajos **Páginas claras / Páginas oscuras** (fijan o quitan `fondo`, `tarjeta`, `letras`; conservan banner y botones). Los campos de texto de esas páginas son siempre claros (`aplicarTema` fija `--campo`).
+
 ## 6b. Borrar datos de prueba
 
 - **Ajustes > Borrar citas y fotos** (`POST /api/cuenta/vaciar {confirmar:'BORRAR'}`): borra citas, fotos (`foto:`, `fsol:`), ubicaciones, solicitudes y los `tok:` de la cuenta; **conserva** servicios, horario, banner, colores y la cuenta. Por tandas (150 citas + 150 claves por llamada; el cliente repite mientras `pendiente:true`). Usa la clave temporal `limpiar` para los tokens pendientes.
@@ -92,7 +98,7 @@ El tema completo (fondo, recuadros, letras, botones) aplica solo a las páginas 
 
 ## 7. Probado / no probado
 
-- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`, `pruebas/cabecera-dom.mjs`: botones de borrado, Ver/Ocultar contraseña y color de la barra superior con jsdom.
+- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`, `pruebas/cabecera-dom.mjs`, `pruebas/modo-dom.mjs`: botones de borrado, Ver/Ocultar contraseña, color de la barra superior y modo claro/oscuro con jsdom.
 - Navegador de prueba (Playwright con fetch simulado): entrar, crear cuenta (código malo, enlace automático desde el nombre), sesión en encabezado, cuenta en Ajustes, olvidé contraseña sin correo, administración (clave mala, migración por tandas, cuentas e invitaciones), página pública por enlace (bueno, inexistente, incompleto).
 - `wrangler deploy --dry-run` ok.
 - **NO probado en producción** ni en celular real: todo lo de cuentas, la redirección `/<enlace>`, el correo de Resend, el vencimiento real de KV.
