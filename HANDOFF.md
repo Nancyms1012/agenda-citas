@@ -17,7 +17,7 @@ wrangler.toml              Worker + [assets] ./public + KV AGENDA_KV + keep_vars
 worker.js                  /api/* -> API ; /<enlace> -> 302 a /s.html?u=<enlace>
 functions/api/[[path]].js  toda la API (módulo; Pages Functions NO se usa)
 public/index.html, app.js  panel de cada profesional (entrar / crear cuenta / olvidé / contraseña nueva)
-public/admin.html, admin.js  administración (clave CLAVE_EDICION): invitaciones, cuentas, migración
+public/admin.html, admin.js  administración (clave CLAVE_EDICION), en PESTAÑAS: Cuentas · Invitaciones · Datos de antes (solo si hay datos de antes o respaldo; con "!" si falta pasarlos) · Correo. Actualizar/Salir quedan fuera de las pestañas. Recuerda la última pestaña (sessionStorage `agenda_admin_tab`)
 public/s.html, s.js        página pública para pedir cita (s.html?u=<enlace>)
 public/c.html, c.js        página de la clienta para una cita (c.html?t=<token>)
 public/modo.js             modo claro / oscuro / automático del panel (localStorage 'agenda_modo', atributo data-modo en <html>)
@@ -29,7 +29,7 @@ pruebas/cuentas.mjs        92 pruebas de la API con KV simulado (ver pruebas/REA
 COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=17`, `app.js?v=18`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=4`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
+Versiones de caché actuales: `styles.css?v=18`, `app.js?v=18`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=5`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
 
 ## 3. Configuración de Cloudflare
 
@@ -102,7 +102,7 @@ Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal 
 
 ## 7. Probado / no probado
 
-- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`, `pruebas/cabecera-dom.mjs`, `pruebas/modo-dom.mjs`, `pruebas/neutro-dom.mjs`: botones de borrado, Ver/Ocultar contraseña, color de la barra superior y modo claro/oscuro con jsdom.
+- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`, `pruebas/cabecera-dom.mjs`, `pruebas/modo-dom.mjs`, `pruebas/neutro-dom.mjs`, `pruebas/admin-tabs-dom.mjs`: botones de borrado, Ver/Ocultar contraseña, color de la barra superior y modo claro/oscuro con jsdom.
 - Navegador de prueba (Playwright con fetch simulado): entrar, crear cuenta (código malo, enlace automático desde el nombre), sesión en encabezado, cuenta en Ajustes, olvidé contraseña sin correo, administración (clave mala, migración por tandas, cuentas e invitaciones), página pública por enlace (bueno, inexistente, incompleto).
 - `wrangler deploy --dry-run` ok.
 - **NO probado en producción** ni en celular real: todo lo de cuentas, la redirección `/<enlace>`, el correo de Resend, el vencimiento real de KV.

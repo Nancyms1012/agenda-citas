@@ -21,7 +21,7 @@ async function api(path, { method = 'GET', body } = {}) {
   return j;
 }
 function login(msg) {
-  $('#a-app').classList.add('oculto'); $('#a-login').classList.remove('oculto');
+  $('#a-app').classList.add('oculto'); $('#a-tabs').classList.add('oculto'); $('#a-login').classList.remove('oculto');
   $('#a-error').textContent = msg || '';
 }
 $('#a-form').addEventListener('submit', async (e) => {
@@ -34,9 +34,21 @@ $('#a-recargar').addEventListener('click', () => cargar().catch((e) => toast(e.m
 
 async function cargar() {
   E = await api('estado');
-  $('#a-login').classList.add('oculto'); $('#a-app').classList.remove('oculto');
+  $('#a-login').classList.add('oculto'); $('#a-app').classList.remove('oculto'); $('#a-tabs').classList.remove('oculto');
   pintar();
 }
+/* ---------- pestañas ---------- */
+let pestana = sessionStorage.getItem('agenda_admin_tab') || 'cuentas';
+function mostrarPestana(t) {
+  const tab = document.querySelector(`#a-tabs button[data-tab="${t}"]`);
+  if (!tab || tab.classList.contains('oculto')) t = 'cuentas'; // la pestaña "Datos de antes" puede no existir
+  pestana = t; sessionStorage.setItem('agenda_admin_tab', t);
+  document.querySelectorAll('#a-tabs button').forEach((b) => b.classList.toggle('activa', b.dataset.tab === t));
+  document.querySelectorAll('#a-app section.vista').forEach((s) => s.classList.toggle('activa', s.id === 'a-' + t));
+}
+document.querySelectorAll('#a-tabs button').forEach((b) => b.addEventListener('click', () => mostrarPestana(b.dataset.tab)));
+function contador(id, n) { const e = $(id); e.textContent = n; e.classList.toggle('oculto', !n); }
+
 const fecha = (ts) => new Date(ts).toLocaleDateString('es-CR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 function pintar() {
@@ -59,10 +71,14 @@ function pintar() {
         <button class="btn rojo chico" data-acc="borrar">Borrar cuenta</button>
       </div>
     </div>`).join('') : '<p class="nota">Todavía no hay cuentas. Creá un código de invitación y usalo en la agenda con "Crear cuenta".</p>';
+  contador('#b-cuentas', E.usuarios.length);
+  contador('#b-inv', E.invitaciones.length);
   // datos de antes
   const L = E.legado;
   const mostrarLegado = L.hay && !L.migrado;
   $('#t-legado').classList.toggle('oculto', !mostrarLegado);
+  $('#tab-antes').classList.toggle('oculto', !(L.hay || L.respaldo));
+  $('#b-antes').classList.toggle('oculto', !mostrarLegado); // el "!" avisa que hay datos sin pasar
   if (mostrarLegado) {
     $('#legado-info').textContent = `Hay una agenda de antes de las cuentas${L.negocio ? ' ("' + L.negocio + '")' : ''} con ${L.citas} citas. Mientras no la pases a una cuenta, los enlaces que ya mandaste siguen funcionando, pero nadie la puede abrir desde el panel.`;
     const activas = E.usuarios.filter((u) => u.estado === 'activo');
@@ -82,6 +98,7 @@ function pintar() {
   $('#correo-info').textContent = E.correo
     ? 'Activado: quien olvide su contraseña recibe un enlace por correo (Resend).'
     : 'No activado: quien olvide su contraseña te tiene que pedir un enlace (botón "Enlace para contraseña nueva" en su cuenta). Para activarlo, agregá en Cloudflare el secreto RESEND_API_KEY.';
+  mostrarPestana(pestana);
 }
 
 $('#inv-crear').addEventListener('click', async () => {

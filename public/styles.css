@@ -217,3 +217,7 @@ html[data-modo="oscuro"]{
   --verde:#69db7c; --rojo:#ff7b7b; --amarillo:#ffc233; --verde-bg:#15301c; --verde-borde:#2f6b3c;
 }
 html[data-modo="oscuro"] input::placeholder,html[data-modo="oscuro"] textarea::placeholder{color:#8f8f8f}
+
+/* Administración: pestañas que se desplazan si no caben */
+#a-tabs{overflow-x:auto}
+#a-tabs button{white-space:nowrap;padding:.75rem .9rem;flex:1 0 auto}
