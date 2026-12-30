@@ -736,13 +736,19 @@ const CAMPOS_PERFIL = { 'pf-titulo': 'titulo', 'pf-subtitulo': 'subtitulo', 'pf-
   'pf-color': 'color', 'pf-colorTexto': 'colorTexto', 'pf-fondo': 'fondo', 'pf-tarjeta': 'tarjeta', 'pf-letras': 'letras', 'pf-acento': 'acento' };
 const COLORES = ['color', 'colorTexto', 'fondo', 'tarjeta', 'letras', 'acento'];
 function pintarPrevia() { pintarBanner($('#prev-banner'), perfilVista()); aplicarTema($('#prev-pagina'), S.config.perfil); pintarCabecera(); }
-/* La barra superior del panel usa el color y las letras del banner */
+/* Barra superior del panel: sin color por defecto (sigue el modo claro/oscuro). Si la persona eligió un
+   color de banner, la barra usa ese color y esas letras. Los botones usan el color de "Botones" si lo eligió. */
 function pintarCabecera() {
-  const t = tema(S.config && S.config.perfil);
+  const p = (S.config && S.config.perfil) || {};
   const h = document.querySelector('header.top');
-  h.style.background = t.color; h.style.color = t.colorTexto;
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t.color;
+  const propio = /^#[0-9a-f]{6}$/i.test(p.color || '');
+  const t = tema(p);
+  h.style.background = propio ? t.color : ''; h.style.color = propio ? t.colorTexto : '';
+  const oscuro = document.documentElement.getAttribute('data-modo') === 'oscuro';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = propio ? t.color : (oscuro ? '#1e1e1e' : '#ffffff');
+  aplicarAcentoPanel(p);
 }
+document.addEventListener('modo-cambio', () => { if (S.config) pintarCabecera(); });
 function perfilVista() { return Object.assign({ negocio: S.config.negocio }, S.config.perfil); }
 function pintarPerfil() {
   const p = S.config.perfil;
@@ -769,7 +775,7 @@ function pintarModo() {
 }
 document.querySelectorAll('#seg-modo button').forEach((b) => b.addEventListener('click', () => { window.modoPanel.set(b.dataset.modo); pintarModo(); }));
 $('#pf-claras').addEventListener('click', () => { ['fondo', 'tarjeta', 'letras'].forEach((k) => delete S.config.perfil[k]); guardar(); pintarPerfil(); });
-$('#pf-oscuras').addEventListener('click', () => { Object.assign(S.config.perfil, { fondo: '#15121a', tarjeta: '#221e2a', letras: '#f2eef6' }); guardar(); pintarPerfil(); });
+$('#pf-oscuras').addEventListener('click', () => { Object.assign(S.config.perfil, { fondo: '#161616', tarjeta: '#232323', letras: '#f2f2f2' }); guardar(); pintarPerfil(); });
 $('#pf-reset').addEventListener('click', () => {
   COLORES.forEach((k) => delete S.config.perfil[k]);
   guardar(); pintarPerfil();

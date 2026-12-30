@@ -21,8 +21,8 @@ async function abrir(perfil){
 const cambiar=(w,id,v)=>{ const i=w.document.getElementById(id); i.value=v; i.dispatchEvent(new w.Event('input',{bubbles:true})); i.dispatchEvent(new w.Event('change',{bubbles:true})); };
 let {w,guardados}=await abrir({});
 let h=w.document.querySelector('header.top');
-ok(h.style.background.includes('214, 51, 108')||h.style.background==='#d6336c'||h.style.backgroundColor.includes('214'),'sin perfil: barra rosa por defecto ('+h.style.background+')');
-ok(w.document.querySelector('meta[name=theme-color]').content==='#d6336c','color del navegador (theme-color) por defecto');
+ok(h.style.background===''&&h.style.color==='','sin color elegido: la barra no lleva color propio (queda gris/blanca según el modo)');
+ok(w.document.querySelector('meta[name=theme-color]').content==='#ffffff','color del navegador por defecto: blanco');
 ({w,guardados}=await abrir({color:'#1b4332',colorTexto:'#fefae0'}));
 h=w.document.querySelector('header.top');
 ok(/27, 67, 50/.test(h.style.backgroundColor||h.style.background),'al abrir: la barra usa el color del banner guardado ('+h.style.backgroundColor+')');
@@ -34,4 +34,4 @@ ok(/0, 0, 0/.test(h.style.color),'al cambiar el color de las letras, cambia tamb
 ok(w.document.querySelector('meta[name=theme-color]').content==='#7b2cbf','y el color de la barra del navegador del celular');
 ok(guardados.length>0&&guardados.at(-1).color==='#7b2cbf','se guarda en la cuenta');
 w.document.getElementById('pf-reset').click(); await espera(100);
-ok(/214, 51, 108/.test(h.style.backgroundColor),'Restablecer colores devuelve la barra a rosa');
+ok(h.style.backgroundColor===''&&h.style.color==='','Restablecer colores: la barra vuelve a no llevar color');

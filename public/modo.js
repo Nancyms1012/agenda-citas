@@ -9,6 +9,7 @@
   function resuelto(m) { return m === 'oscuro' || (m === 'auto' && mq && mq.matches) ? 'oscuro' : 'claro'; }
   function aplicar() {
     document.documentElement.setAttribute('data-modo', resuelto(guardado()));
+    try { document.dispatchEvent(new CustomEvent('modo-cambio')); } catch (e) { /* navegador viejo */ }
   }
   window.modoPanel = {
     get: guardado,

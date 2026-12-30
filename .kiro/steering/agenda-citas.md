@@ -28,3 +28,5 @@ Leer también `HANDOFF.md` en la raíz del repo: tiene la arquitectura, los dato
 - Hay un generador de pruebas de navegador en el historial (gen.py): arma HTML con CSS/JS en línea y mocks de fetch para panel, s.html y c.html.
 - Navegador: las ventanas confirm/prompt traban `browser_run_code_unsafe`: en el HTML de prueba reemplazar `window.confirm`/`prompt`/`alert`. Si queda una ventana abierta, cerrar con `browser_close`.
 - Navegador: Playwright `browser_run_code_unsafe` con archivo en `/projects/sandbox/.kiro/artifacts/screenshots/` (única carpeta permitida); no hay `require` ni `import`, así que el HTML se incrusta en el script con CSS/JS en línea. En `about:blank`: envolver app.js en `(function(){...})()` (Playwright ya define `$`), simular `localStorage` y `fetch`, no usar `history.replaceState` (reemplazar el token de `c.js` en el texto), esperar ~500 ms antes de capturas por la animación de la página temporal.
+
+- Colores: la app parte SIN color (grises). No volver a poner rosa por defecto; defaults en `banner.js` `TEMA_DEFECTO`, `perfilPublico()` y `:root` (los tres iguales). Detalle en HANDOFF sección 6a.

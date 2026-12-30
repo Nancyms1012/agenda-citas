@@ -162,7 +162,7 @@ function perfilPublico(config) {
   const c = config || {};
   const p = c.perfil || {};
   const hex = (v, def) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : def);
-  const color = hex(p.color, '#d6336c');
+  const color = hex(p.color, '#f2f2f2');
   const foto = typeof p.foto === 'string' && p.foto.startsWith('data:image/jpeg;base64,') && p.foto.length < 300000 ? p.foto : '';
   const ig = String(p.instagram || '').replace(/^@/, '').trim();
   return {
@@ -173,11 +173,11 @@ function perfilPublico(config) {
     instagram: /^[A-Za-z0-9._]{1,30}$/.test(ig) ? ig : '',
     zona: limpiarTexto(p.zona, 120),
     color, foto,
-    colorTexto: hex(p.colorTexto, '#ffffff'),   // letras del banner
-    fondo: hex(p.fondo, '#fff8fa'),             // fondo de la página
+    colorTexto: hex(p.colorTexto, '#222222'),   // letras del banner
+    fondo: hex(p.fondo, '#f7f7f7'),             // fondo de la página
     tarjeta: hex(p.tarjeta, '#ffffff'),         // fondo de los recuadros
-    letras: hex(p.letras, '#2b2430'),           // letras de la página
-    acento: hex(p.acento, color),               // botones
+    letras: hex(p.letras, '#222222'),           // letras de la página
+    acento: hex(p.acento, '#333333'),           // botones (por defecto gris oscuro; ya no depende del banner)
   };
 }
 async function listarSolicitudes(kv) {

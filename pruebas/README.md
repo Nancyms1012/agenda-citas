@@ -13,3 +13,6 @@ Debe imprimir solo líneas `ok`.
 `borrado-dom.mjs` prueba con jsdom los botones "Borrar todas las citas y fotos" (Ajustes) y "Borrar datos de antes" (admin).
 Necesita `jsdom` (`npm install jsdom@24` en una carpeta temporal; no se instala en el repo).
 `cuentas.mjs` ahora tiene 90 pruebas.
+
+`neutro-dom.mjs`, `modo-dom.mjs`, `cabecera-dom.mjs`, `ver-clave-dom.mjs`, `borrado-dom.mjs` usan jsdom: ejecutar con `node_modules` de jsdom a mano (en el sandbox: enlace simbólico `pruebas/node_modules` hacia una carpeta temporal con `npm install jsdom@24`; está en .gitignore).
+`cuentas.mjs` ahora tiene 92 pruebas.

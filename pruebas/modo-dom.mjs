@@ -37,15 +37,15 @@ sistemaOscuro.v=false; oyentes.forEach(f=>f()); ok(modo(w)==='claro','Automátic
 ({w,guardados}=await abrir({perfil:{color:'#1b4332',fondo:'#ffeeee'}}));
 w.document.getElementById('pf-oscuras').click(); await espera(100);
 let g=guardados.at(-1);
-ok(g.fondo==='#15121a'&&g.tarjeta==='#221e2a'&&g.letras==='#f2eef6'&&g.color==='#1b4332','Páginas oscuras: fondo, recuadros y letras oscuros; conserva el color del banner');
-ok(w.document.getElementById('pf-fondo').value==='#15121a','los selectores de color se actualizan');
+ok(g.fondo==='#161616'&&g.tarjeta==='#232323'&&g.letras==='#f2f2f2'&&g.color==='#1b4332','Páginas oscuras: fondo, recuadros y letras oscuros; conserva el color del banner');
+ok(w.document.getElementById('pf-fondo').value==='#161616','los selectores de color se actualizan');
 w.document.getElementById('pf-claras').click(); await espera(100);
 g=guardados.at(-1); ok(!('fondo' in g)&&!('tarjeta' in g)&&!('letras' in g)&&g.color==='#1b4332','Páginas claras: quita los tres colores y conserva el banner');
-ok(w.document.getElementById('pf-fondo').value==='#fff8fa','vuelve al fondo claro por defecto');
+ok(w.document.getElementById('pf-fondo').value==='#f7f7f7','vuelve al fondo claro por defecto');
 // la vista previa no se oscurece con el modo del panel
 ({w}=await abrir({guardadoModo:'oscuro'}));
 const prev=w.document.getElementById('prev-pagina');
-ok(prev.style.getPropertyValue('--campo')==='#ffffff'&&prev.style.getPropertyValue('--campo-texto')==='#2b2430','vista previa: los campos siguen claros aunque el panel sea oscuro');
+ok(prev.style.getPropertyValue('--campo')==='#ffffff'&&prev.style.getPropertyValue('--campo-texto')==='#222222','vista previa: los campos siguen claros aunque el panel sea oscuro');
 // CSS: toda variable usada tiene definición en modo oscuro
 const css=fs.readFileSync(p+'styles.css','utf8');
 const bloque=css.slice(css.indexOf('html[data-modo="oscuro"]{'), css.indexOf('}', css.indexOf('html[data-modo="oscuro"]{')));

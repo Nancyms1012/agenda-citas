@@ -25,11 +25,11 @@ public/ver-clave.js        botón Ver/Ocultar en todos los campos de contraseña
 public/banner.js           banner y tema de colores (c, s y vista previa en Ajustes)
 public/manifest.webmanifest, public/icons/   web app instalable
 public/styles.css, public/_headers
-pruebas/cuentas.mjs        90 pruebas de la API con KV simulado (ver pruebas/README.md)
+pruebas/cuentas.mjs        92 pruebas de la API con KV simulado (ver pruebas/README.md)
 COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=16`, `app.js?v=17`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=5`, `admin.js?v=3`, `ver-clave.js?v=1`, `modo.js?v=1`. **Subirlas en cada cambio**.
+Versiones de caché actuales: `styles.css?v=17`, `app.js?v=18`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=4`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
 
 ## 3. Configuración de Cloudflare
 
@@ -81,9 +81,13 @@ Admin (`x-clave`): `GET /api/admin/estado`, `POST|DELETE /api/admin/invitaciones
 
 Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal del día, citas (servicio, horario, traslapes, a domicilio con dirección, estado, notas), WhatsApp (`whatsapp://send`, plantilla editable), fotos y ubicación de la clienta, Solicitudes (agendar por opción, fotos y ubicación pasan a la cita), Servicios, Ajustes (banner y colores, horario, plantilla, calendario sincronizado, respaldo JSON sin fotos), web app para iPhone. Nuevo en Ajustes: **Tu cuenta** (correo, cambiar enlace, cambiar contraseña, cerrar sesión). El enlace público que se copia es `https://<dominio>/<enlace>`.
 
-## 6a. Colores
+## 6a. Colores (por defecto SIN color: grises; cada persona elige los suyos)
 
-El tema completo (fondo, recuadros, letras, botones) aplica solo a las páginas públicas (`banner.js` `aplicarTema`). En el panel, la **barra superior** usa el color y las letras del banner (`pintarCabecera()` en app.js; también el `theme-color` del navegador) y cambia en vivo al elegir colores en Ajustes. El resto del panel sigue rosa.
+- **Valores por defecto** (iguales en `banner.js` `TEMA_DEFECTO`, en `perfilPublico()` de la API y en `:root` de `styles.css`): banner `#f2f2f2` con letras `#222222`, fondo de página `#f7f7f7`, recuadros `#ffffff`, letras `#222222`, botones `#333333`. Íconos de la web app y manifest también en grises. **Si se cambia un default, cambiarlo en los tres lugares.**
+- Los seis colores se eligen en Ajustes > Página pública y banner > Colores (banner, letras del banner, fondo, recuadros, letras, botones). Son **independientes** (antes los botones copiaban el color del banner). "Restablecer colores" vuelve a los grises.
+- **Páginas de las clientas**: usan los seis colores (`aplicarTema`).
+- **Panel**: la barra superior queda sin color propio (sigue el modo claro/oscuro) y solo toma el color y las letras del banner si la persona los eligió (`pintarCabecera()`); los botones/acentos usan el color "Botones" si lo eligió (`aplicarAcentoPanel()` en banner.js, recalcula tonos para claro/oscuro y aclara acentos muy oscuros en modo oscuro); si no, quedan los grises de `styles.css`. Fondo, recuadros y letras del panel NO se personalizan (siguen el modo claro/oscuro).
+- Las variables CSS `--rosa`, `--rosa-osc`, `--rosa-claro`, `--rosa-medio` conservan el nombre antiguo pero significan "acento". Los colores de estado se mantienen (verde = realizada/WhatsApp, rojo = eliminar, amarillo = nuevo).
 
 ## 6a-bis. Modo claro / oscuro
 
@@ -98,7 +102,7 @@ El tema completo (fondo, recuadros, letras, botones) aplica solo a las páginas 
 
 ## 7. Probado / no probado
 
-- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`, `pruebas/cabecera-dom.mjs`, `pruebas/modo-dom.mjs`: botones de borrado, Ver/Ocultar contraseña, color de la barra superior y modo claro/oscuro con jsdom.
+- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`, `pruebas/cabecera-dom.mjs`, `pruebas/modo-dom.mjs`, `pruebas/neutro-dom.mjs`: botones de borrado, Ver/Ocultar contraseña, color de la barra superior y modo claro/oscuro con jsdom.
 - Navegador de prueba (Playwright con fetch simulado): entrar, crear cuenta (código malo, enlace automático desde el nombre), sesión en encabezado, cuenta en Ajustes, olvidé contraseña sin correo, administración (clave mala, migración por tandas, cuentas e invitaciones), página pública por enlace (bueno, inexistente, incompleto).
 - `wrangler deploy --dry-run` ok.
 - **NO probado en producción** ni en celular real: todo lo de cuentas, la redirección `/<enlace>`, el correo de Resend, el vencimiento real de KV.

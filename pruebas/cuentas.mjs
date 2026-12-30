@@ -162,4 +162,12 @@ ok(s===200&&!j.pendiente,'datos de antes borrados');
 ok(!['agenda','caltoken','respaldo:agenda-antes-de-cuentas','sol:1','fsol:1:1','foto:'+'a'.repeat(24)+':1-a'].some(k=>store.has(k)),'ya no queda nada de antes');
 [,j]=await call('GET','/api/admin/estado',null,A); ok(j.legado.hay===false&&j.legado.respaldo===false&&j.usuarios.length>=3,'las cuentas siguen');
 [s]=await call('POST','/api/auth/login',{email:'nancy@correo.com',clave:'nueva-clave-1'}); ok(s===200,'las cuentas siguen entrando');
+
+// --- colores por defecto: grises (sin color)
+[s,j]=await call('GET','/api/publico/otra'); const pf=j.perfil;
+const grisH=(h)=>{const x=(i)=>parseInt(h.slice(1+i*2,3+i*2),16);return Math.abs(x(0)-x(1))<=2&&Math.abs(x(1)-x(2))<=2};
+ok(['color','colorTexto','fondo','tarjeta','letras','acento'].every(k=>grisH(pf[k])),'API: una cuenta sin colores devuelve todo gris ('+['color','colorTexto','fondo','tarjeta','letras','acento'].map(k=>pf[k]).join(' ')+')');
+[,j]=await call('GET','/api/data',null,S(sesO));
+await call('PUT','/api/data',{rev:j.rev,config:{...j.config,perfil:{color:'#7b2cbf'}},citas:j.citas},S(sesO));
+[,j]=await call('GET','/api/publico/otra'); ok(j.perfil.color==='#7b2cbf'&&j.perfil.acento==='#333333','API: elegir color de banner ya no cambia el de los botones (cada uno es independiente)');
 console.log('operaciones KV totales:',ops);
