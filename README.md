@@ -12,6 +12,7 @@ Detalle técnico en `HANDOFF.md`; costos en `COSTOS.md`.
 - Servicios editables (nombre, precio en ₡, minutos).
 - Horario configurable por día (abierto/cerrado, apertura y cierre) e intervalo entre horas (15, 30 o 60 min).
 - Botón de WhatsApp con mensaje listo (plantilla editable) que incluye el enlace para subir fotos.
+- Recordatorios por correo: resumen del día 1 hora antes de la primera cita y resumen de la semana los lunes (configurable en Ajustes; requiere RESEND_API_KEY).
 - Respaldo en JSON (citas, servicios y ajustes; sin fotos).
 - Check "A domicilio": muestra el campo de dirección y habilita en el enlace de la clienta la sección para enviar su ubicación.
 - Sincronizar calendario (Ajustes): enlace de suscripción secreto `/api/feed/<token>.ics` para iPhone, Google Calendar u Outlook. Se regenera desde Ajustes si se filtra. Incluye citas desde 60 días atrás, sin canceladas.

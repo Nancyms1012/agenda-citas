@@ -229,6 +229,25 @@
         </select>
       </div>
       <div class="tarjeta">
+        <h2>Recordatorios por correo</h2>
+        <p class="nota">Te llegan a <strong id="rec-correo"></strong>.</p>
+        <p class="aviso oculto" id="rec-aviso">⚠️ El envío de correos todavía no está activado. Pedile a la administradora que agregue RESEND_API_KEY en Cloudflare.</p>
+        <label class="check-linea"><input type="checkbox" id="rec-diario"> Resumen del día antes de la primera cita</label>
+        <label for="rec-min">Avisarme</label>
+        <select id="rec-min">
+          <option value="30">30 minutos antes</option>
+          <option value="60">1 hora antes</option>
+          <option value="90">1 hora y media antes</option>
+          <option value="120">2 horas antes</option>
+        </select>
+        <label class="check-linea"><input type="checkbox" id="rec-semanal"> Resumen de la semana, los lunes</label>
+        <label for="rec-hora">Hora del resumen del lunes</label>
+        <input type="time" id="rec-hora">
+        <p class="nota">Solo se manda cuando hay citas. Las canceladas no cuentan. Hora de Costa Rica.</p>
+        <button class="btn sec chico" id="rec-prueba">Enviarme un correo de prueba</button>
+        <p class="nota" id="rec-msg"></p>
+      </div>
+      <div class="tarjeta">
         <h2>Mensaje de WhatsApp</h2>
         <p class="nota">Podés usar: {nombre} {servicio} {fecha} {hora} {enlace}</p>
         <textarea id="aj-plantilla" rows="5"></textarea>
@@ -346,6 +365,6 @@
 
 <script src="banner.js?v=6"></script>
 <script src="ver-clave.js?v=1"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

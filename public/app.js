@@ -13,6 +13,7 @@ let S = { rev: 0, config: null, citas: [], fotos: {}, ubic: {}, sol: [] };
 let solPendiente = null; // solicitud que se está convirtiendo en cita
 let sesion = localStorage.getItem('agenda_sesion') || '';
 let cuenta = null; // { email, enlace, negocio }
+let correoActivo = false; // el servidor tiene RESEND_API_KEY
 localStorage.removeItem('agenda_clave'); // la clave única de antes ya no se usa
 let vistas = JSON.parse(localStorage.getItem('agenda_vistas') || '{}');
 let mes = new Date(); mes.setDate(1);
@@ -84,6 +85,7 @@ function normalizarConfig() {
   c.plantilla = c.plantilla || PLANTILLA;
   if (c.plantilla === PLANTILLA_VIEJA) c.plantilla = PLANTILLA; // la anterior traía el ícono de uñas
   c.perfil = c.perfil || {};
+  c.recordatorios = Object.assign({ diario: true, minutosAntes: 60, semanal: true, horaSemanal: '07:00' }, c.recordatorios || {});
   if (c.solicitudesActivas === undefined) c.solicitudesActivas = true;
   S.config = c;
 }
@@ -207,7 +209,7 @@ async function cargar() {
   const j = await api('/api/data');
   S.rev = j.rev || 0; S.fotos = j.fotos || {}; S.ubic = j.ubicaciones || {}; S.sol = j.solicitudes || [];
   S.citas = j.citas || [];
-  cuenta = j.cuenta || null;
+  cuenta = j.cuenta || null; correoActivo = !!j.correoActivo;
   S.config = j.vacio ? Object.assign(configDefecto(), cuenta ? { negocio: cuenta.negocio } : {}) : j.config;
   normalizarConfig();
   $('#login').classList.add('oculto');
@@ -586,6 +588,7 @@ $('#add-servicio').addEventListener('click', () => {
 function pintarAjustes() {
   pintarModo();
   pintarPerfil();
+  pintarRecordatorios();
   $('#aj-negocio').value = S.config.negocio;
   $('#aj-intervalo').value = String(S.config.intervalo);
   $('#aj-plantilla').value = S.config.plantilla;
@@ -822,6 +825,27 @@ $('#vaciar').addEventListener('click', async () => {
     msg.textContent = ''; toast('Listo: citas y fotos borradas');
   } catch (e) { toast(e.message, true); msg.textContent = e.message; }
   $('#vaciar').disabled = false;
+});
+
+/* ---------- recordatorios por correo ---------- */
+function pintarRecordatorios() {
+  const r = S.config.recordatorios;
+  $('#rec-correo').textContent = cuenta ? cuenta.email : '';
+  $('#rec-diario').checked = r.diario; $('#rec-semanal').checked = r.semanal;
+  $('#rec-min').value = String(r.minutosAntes); if (!$('#rec-min').value) $('#rec-min').value = '60';
+  $('#rec-hora').value = r.horaSemanal;
+  $('#rec-min').disabled = !r.diario; $('#rec-hora').disabled = !r.semanal;
+  $('#rec-aviso').classList.toggle('oculto', correoActivo);
+}
+$('#rec-diario').addEventListener('change', (e) => { S.config.recordatorios.diario = e.target.checked; guardar(); pintarRecordatorios(); });
+$('#rec-semanal').addEventListener('change', (e) => { S.config.recordatorios.semanal = e.target.checked; guardar(); pintarRecordatorios(); });
+$('#rec-min').addEventListener('change', (e) => { S.config.recordatorios.minutosAntes = +e.target.value; guardar(); });
+$('#rec-hora').addEventListener('change', (e) => { if (e.target.value) { S.config.recordatorios.horaSemanal = e.target.value; guardar(); } else pintarRecordatorios(); });
+$('#rec-prueba').addEventListener('click', async () => {
+  const msg = $('#rec-msg'); msg.textContent = 'Enviando…'; $('#rec-prueba').disabled = true;
+  try { const j = await api('/api/cuenta/recordatorio-prueba', { method: 'POST' }); msg.textContent = `✅ Listo: revisá ${j.correo} (y la carpeta de spam).`; }
+  catch (e) { msg.textContent = e.message; }
+  $('#rec-prueba').disabled = false;
 });
 
 /* ---------- respaldo ---------- */

@@ -96,8 +96,8 @@ function pintar() {
       + ' Si es de prueba, podés borrarlo. Las cuentas no se tocan. No se puede deshacer.';
   }
   $('#correo-info').textContent = E.correo
-    ? 'Activado: quien olvide su contraseña recibe un enlace por correo (Resend).'
-    : 'No activado: quien olvide su contraseña te tiene que pedir un enlace (botón "Enlace para contraseña nueva" en su cuenta). Para activarlo, agregá en Cloudflare el secreto RESEND_API_KEY.';
+    ? 'Activado (Resend). Se usa para: (1) el enlace de "¿Olvidaste tu contraseña?" y (2) los recordatorios de citas: cada profesional recibe el resumen del día antes de su primera cita y el resumen de la semana los lunes (se configura en su Ajustes). Resend gratis permite 100 correos por día y 3.000 al mes.'
+    : 'No activado. Sin correo: quien olvide su contraseña te tiene que pedir un enlace (botón "Enlace para contraseña nueva" en su cuenta) y NO se mandan los recordatorios de citas. Para activarlo, agregá en Cloudflare (Settings > Variables and Secrets) el secreto RESEND_API_KEY.';
   mostrarPestana(pestana);
 }
 

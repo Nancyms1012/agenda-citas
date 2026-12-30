@@ -10,6 +10,7 @@
 // Cuenta (sin sesión): POST /api/auth/registro | login | olvido | restablecer
 // Cuenta (Authorization: Bearer <sesión>): POST /api/auth/salir, GET /api/cuenta,
 //   PUT /api/cuenta/enlace, POST /api/cuenta/clave, POST /api/cuenta/vaciar {confirmar:'BORRAR'}, y todo lo de la agenda:
+//   POST /api/cuenta/recordatorio-prueba (correo de prueba con las citas de hoy),
 //   GET|PUT /api/data, GET|DELETE /api/fotos/:token[/:id], GET /api/solicitudes,
 //   GET /api/solicitudes/:id/fotos, DELETE /api/solicitudes/:id, POST /api/solicitudes/:id/convertir,
 //   DELETE /api/ubicacion/:token, GET /api/calendario, POST /api/calendario/regenerar
@@ -328,6 +329,125 @@ function respIcs(texto, archivo) {
 }
 function hora12(h) { const [a, b] = h.split(':').map(Number); return `${a % 12 || 12}:${String(b).padStart(2, '0')} ${a >= 12 ? 'p. m.' : 'a. m.'}`; }
 
+/* ======================= Recordatorios por correo =======================
+   Los dispara el cron de Cloudflare (cada 10 min, ver wrangler.toml y worker.js `scheduled`).
+   - Diario: `minutosAntes` (60 por defecto) antes de la PRIMERA cita del día, con todas las citas de hoy.
+   - Semanal: los lunes a `horaSemanal` (07:00), con las citas de lunes a domingo.
+   Config por cuenta: config.recordatorios = { diario, minutosAntes, semanal, horaSemanal } (por defecto todo activo).
+   Se evitan repetidos con marcas `rec:d:<fecha>` y `rec:w:<lunes>` (vencen solas). Hora de Costa Rica (UTC-6). */
+const DIAS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function ahoraCR(ms) {
+  const d = new Date(ms - 6 * 3600000);
+  return { fecha: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), dow: d.getUTCDay() };
+}
+function sumarDiasISO(f, n) { const [y, m, d] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
+function fechaLargaES(f) { const [y, m, d] = f.split('-').map(Number); return `${DIAS_ES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} de ${MESES_ES[m - 1]}`; }
+function aMin(h) { const [a, b] = h.split(':').map(Number); return a * 60 + b; }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function configRecordatorios(cfg) {
+  const r = (cfg && cfg.recordatorios) || {};
+  const min = Math.round(+r.minutosAntes);
+  return {
+    diario: r.diario !== false,
+    minutosAntes: min >= 15 && min <= 240 ? min : 60,
+    semanal: r.semanal !== false,
+    horaSemanal: RE_HORA.test(r.horaSemanal || '') ? r.horaSemanal : '07:00',
+  };
+}
+function estiloCorreo(titulo, cuerpo, pie) {
+  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:560px;margin:0 auto;padding:16px">
+<h2 style="margin:0 0 12px;font-size:18px">${esc(titulo)}</h2>${cuerpo}
+<p style="margin:18px 0 0;font-size:12px;color:#777">${pie}</p></div>`;
+}
+function lineaCita(c, ubic) {
+  const fin = (() => { const t = aMin(c.hora) + (+c.duracion || 0); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; })();
+  const mapa = ubic ? (ubic.lat != null ? `https://www.google.com/maps/search/?api=1&query=${ubic.lat},${ubic.lng}` : ubic.link) : '';
+  const partes = [];
+  if (c.telefono) partes.push('Tel. ' + esc(c.telefono));
+  if (c.domicilio) partes.push('Domicilio: ' + esc(c.domicilio));
+  else if (c.aDomicilio) partes.push('A domicilio');
+  if (mapa && /^https:\/\//.test(mapa)) partes.push(`<a href="${esc(mapa)}">Abrir ubicación</a>`);
+  if (c.notas) partes.push('Notas: ' + esc(c.notas));
+  return `<div style="border-left:4px solid #333;padding:6px 10px;margin:0 0 8px;background:#f5f5f5">
+<div><b>${hora12(c.hora)} – ${hora12(fin)}</b> · ${esc(c.nombre)}</div>
+<div style="color:#555">${esc(c.servicio)}${c.precio ? ' · ₡' + Number(c.precio).toLocaleString('es-CR') : ''}</div>
+${partes.length ? `<div style="font-size:13px;color:#555">${partes.join(' · ')}</div>` : ''}</div>`;
+}
+const PIE_RECORDATORIO = 'Recibís este correo porque tenés activados los recordatorios. Podés cambiarlo en Ajustes de la agenda.';
+function citasDelDia(doc, fecha) {
+  return ((doc && doc.citas) || []).filter((c) => c.fecha === fecha && c.estado !== 'cancelada' && RE_HORA.test(c.hora || '')).sort((a, b) => a.hora.localeCompare(b.hora));
+}
+async function correoDia(kv, u, doc, fecha, origen, opciones) {
+  const citas = citasDelDia(doc, fecha);
+  const negocio = (doc.config && doc.config.negocio) || u.negocio;
+  const filas = [];
+  for (const c of citas) filas.push(lineaCita(c, JSON.parse((await kv.get('ubic:' + c.token)) || 'null')));
+  const enlace = origen ? `<p><a href="${esc(origen)}/">Abrir la agenda</a></p>` : '';
+  if (!citas.length) return { n: 0, asunto: 'Prueba: hoy no tenés citas', html: estiloCorreo(negocio, `<p>Hoy (${fechaLargaES(fecha)}) no tenés citas agendadas.</p>${opciones && opciones.prueba ? '<p>Este es un correo de prueba: así llegan los recordatorios.</p>' : ''}${enlace}`, PIE_RECORDATORIO) };
+  const primera = citas[0].hora;
+  const asunto = `${opciones && opciones.prueba ? 'Prueba: ' : ''}Hoy: ${citas.length} ${citas.length === 1 ? 'cita' : 'citas'} · la primera a las ${hora12(primera)}`;
+  const intro = opciones && opciones.prueba ? '<p>Este es un correo de prueba: así llegan los recordatorios.</p>' : `<p>Tu primera cita del día: <b>${hora12(primera)}</b></p>`;
+  return { n: citas.length, asunto, html: estiloCorreo(`${negocio} · ${fechaLargaES(fecha)}`, intro + filas.join('') + enlace, PIE_RECORDATORIO) };
+}
+async function correoSemana(kv, u, doc, lunes, origen) {
+  const negocio = (doc.config && doc.config.negocio) || u.negocio;
+  let total = 0, cuerpo = '';
+  for (let i = 0; i < 7; i++) {
+    const f = sumarDiasISO(lunes, i);
+    const citas = citasDelDia(doc, f);
+    if (!citas.length) continue;
+    total += citas.length;
+    const filas = [];
+    for (const c of citas) filas.push(lineaCita(c, JSON.parse((await kv.get('ubic:' + c.token)) || 'null')));
+    cuerpo += `<h3 style="margin:16px 0 6px;font-size:15px;text-transform:capitalize">${esc(fechaLargaES(f))} · ${citas.length} ${citas.length === 1 ? 'cita' : 'citas'}</h3>${filas.join('')}`;
+  }
+  if (!total) return { n: 0 };
+  const fin = sumarDiasISO(lunes, 6);
+  const enlace = origen ? `<p><a href="${esc(origen)}/">Abrir la agenda</a></p>` : '';
+  return { n: total, asunto: `Tu semana: ${total} ${total === 1 ? 'cita' : 'citas'} (${fechaLargaES(lunes)} a ${fechaLargaES(fin)})`, html: estiloCorreo(`${negocio} · tu semana`, cuerpo + enlace, PIE_RECORDATORIO) };
+}
+
+/* Revisa todas las cuentas y manda lo que toque en este momento. Devuelve un resumen (para pruebas). */
+export async function recordatorios(env, ahoraMs) {
+  const res = { enviados: 0, omitidos: 0, errores: 0 };
+  if (!env.AGENDA_KV || !env.RESEND_API_KEY) { res.sinCorreo = true; return res; }
+  const ahora = ahoraCR(ahoraMs == null ? Date.now() : ahoraMs);
+  const origen = (await env.AGENDA_KV.get('origen')) || env.SITIO_URL || '';
+  for (const k of await claves(env, 'user:')) {
+    try {
+      const u = await leerUsuario(env, k.slice(5));
+      if (!u || u.estado !== 'activo' || !RE_EMAIL.test(u.email || '')) { res.omitidos++; continue; }
+      const kv = almacen(env, `u:${u.uid}:`);
+      const doc = await leerDoc(kv);
+      if (!doc || !(doc.citas || []).length) { res.omitidos++; continue; }
+      const r = configRecordatorios(doc.config);
+      // --- resumen del día: X minutos antes de la primera cita
+      if (r.diario) {
+        const marca = 'rec:d:' + ahora.fecha;
+        const citas = citasDelDia(doc, ahora.fecha);
+        if (citas.length && !(await kv.get(marca))) {
+          const inicio = aMin(citas[0].hora);
+          if (ahora.min >= inicio - r.minutosAntes && ahora.min < inicio) {
+            const c = await correoDia(kv, u, doc, ahora.fecha, origen);
+            if (await enviarCorreo(env, u.email, c.asunto, c.html)) { await kv.put(marca, '1', { expirationTtl: 3 * 86400 }); res.enviados++; } else res.errores++;
+          }
+        }
+      }
+      // --- resumen de la semana: lunes a la hora configurada
+      if (r.semanal && ahora.dow === 1 && ahora.min >= aMin(r.horaSemanal)) {
+        const marca = 'rec:w:' + ahora.fecha;
+        if (!(await kv.get(marca))) {
+          const c = await correoSemana(kv, u, doc, ahora.fecha, origen);
+          if (!c.n) await kv.put(marca, '0', { expirationTtl: 3 * 86400 }); // semana vacía: no se manda nada ni se vuelve a revisar
+          else if (await enviarCorreo(env, u.email, c.asunto, c.html)) { await kv.put(marca, '1', { expirationTtl: 3 * 86400 }); res.enviados++; } else res.errores++;
+        }
+      }
+    } catch (e) { res.errores++; }
+  }
+  return res;
+}
+
 export async function onRequest({ request, env, params }) {
   try {
     if (!env.AGENDA_KV) return J({ error: 'Falta el binding AGENDA_KV en Cloudflare.' }, 500);
@@ -633,6 +753,16 @@ export async function onRequest({ request, env, params }) {
         for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) if (!pendiente && (await kv.claves(pre, 1)).length) pendiente = true;
         return J({ ok: true, pendiente, borradas });
       }
+      // Manda ahora un correo de prueba con las citas de hoy (para comprobar que los recordatorios llegan)
+      if (m === 'POST' && a === 'recordatorio-prueba') {
+        if (!env.RESEND_API_KEY) return J({ error: 'El envío de correos todavía no está activado. Pedile a la administradora que agregue RESEND_API_KEY en Cloudflare.' }, 409);
+        if (await bloqueado(env, 'rp:' + yo.uid)) return J({ error: 'Ya mandaste varias pruebas. Esperá unos minutos.' }, 429);
+        await fallo(env, 'rp:' + yo.uid);
+        const doc = (await leerDoc(kv)) || { citas: [], config: {} };
+        const c = await correoDia(kv, yo, doc, hoyCR(0), origen, { prueba: true });
+        if (!(await enviarCorreo(env, yo.email, c.asunto, c.html))) return J({ error: 'No se pudo enviar el correo. Revisá la clave de Resend o el dominio verificado.' }, 502);
+        return J({ ok: true, correo: yo.email, citas: c.n });
+      }
       if (m === 'POST' && a === 'clave') {
         const body = await leerJSON(request);
         if (!body || typeof body.actual !== 'string' || !igual(await hashClave(body.actual, yo.salt), yo.hash)) return J({ error: 'La contraseña actual no es correcta.' }, 400);
@@ -646,7 +776,8 @@ export async function onRequest({ request, env, params }) {
     if (recurso === 'data') {
       if (m === 'GET') {
         const doc = await leerDoc(kv);
-        const extra = { fotos: await conteoTodas(kv), ubicaciones: await todasUbicaciones(kv), solicitudes: await listarSolicitudes(kv), cuenta: publicoUsuario(yo) };
+        if ((await KV.get('origen')) !== origen) await KV.put('origen', origen); // para los enlaces de los correos programados
+        const extra = { fotos: await conteoTodas(kv), ubicaciones: await todasUbicaciones(kv), solicitudes: await listarSolicitudes(kv), cuenta: publicoUsuario(yo), correoActivo: !!env.RESEND_API_KEY };
         if (!doc) return J(Object.assign({ vacio: true, rev: 0 }, extra));
         return J(Object.assign({ rev: doc.rev || 0, config: doc.config, citas: doc.citas || [] }, extra));
       }

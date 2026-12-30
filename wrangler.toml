@@ -14,4 +14,8 @@ directory = "./public"
 binding = "AGENDA_KV"
 id = "0c7aa316b62047a49b9be074bf286271"
 
+# Recordatorios de citas por correo: se revisan cada 10 minutos (hora UTC; el código convierte a hora de Costa Rica)
+[triggers]
+crons = ["*/10 * * * *"]
+
 # Secreto requerido (se agrega en el panel: Settings > Variables and Secrets): CLAVE_EDICION

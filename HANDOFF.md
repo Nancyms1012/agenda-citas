@@ -25,11 +25,11 @@ public/ver-clave.js        botón Ver/Ocultar en todos los campos de contraseña
 public/banner.js           banner y tema de colores (c, s y vista previa en Ajustes)
 public/manifest.webmanifest, public/icons/   web app instalable
 public/styles.css, public/_headers
-pruebas/cuentas.mjs        92 pruebas de la API con KV simulado (ver pruebas/README.md)
+pruebas/cuentas.mjs        92 pruebas · pruebas/recordatorios.mjs  34 pruebas de la API con KV simulado (ver pruebas/README.md)
 COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=18`, `app.js?v=18`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=5`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
+Versiones de caché actuales: `styles.css?v=18`, `app.js?v=19`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=6`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
 
 ## 3. Configuración de Cloudflare
 
@@ -93,6 +93,15 @@ Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal 
 
 - **Panel y administración**: Ajustes > *Apariencia del panel* (Claro / Oscuro / Automático según el dispositivo). Se guarda **en cada dispositivo** (`localStorage 'agenda_modo'`, por defecto claro). `modo.js` va en el `<head>` para evitar el parpadeo y pone `data-modo` en `<html>`; `styles.css` define el bloque `html[data-modo="oscuro"]`. Los colores del panel que antes eran fijos ahora son variables (`--superficie`, `--superficie-2/3`, `--campo`, `--campo-texto`, `--apagado`, `--verde-bg`, `--verde-borde`) con valor claro por defecto: **si se agrega una variable nueva, definirla también en el bloque oscuro**.
 - **Páginas de las clientas**: no siguen el modo del dispositivo de la clienta; las controla la profesional con los colores (Ajustes > Colores) y los atajos **Páginas claras / Páginas oscuras** (fijan o quitan `fondo`, `tarjeta`, `letras`; conservan banner y botones). Los campos de texto de esas páginas son siempre claros (`aplicarTema` fija `--campo`).
+
+## 6c. Recordatorios por correo
+
+- **Qué manda**: (1) *resumen del día* `minutosAntes` (60 por defecto; 30/60/90/120 en Ajustes) antes de la PRIMERA cita del día, con todas las citas de hoy; (2) *resumen de la semana* los lunes a `horaSemanal` (07:00), con las citas de lunes a domingo. Solo si hay citas; las canceladas no cuentan. Llegan al correo de la cuenta. Cada cita trae hora, nombre, servicio, precio, teléfono, domicilio, enlace a la ubicación y notas (todo escapado).
+- **Cómo**: `wrangler.toml` `[triggers] crons = ["*/10 * * * *"]` -> `worker.js` `scheduled()` -> `recordatorios(env)` en la API. Corre cada 10 minutos, así que el aviso llega entre 50 y 60 minutos antes. Hora de Costa Rica (UTC-6). Evita repetidos con las marcas `u:<uid>:rec:d:<fecha>` y `rec:w:<lunes>` (vencen a los 3 días); si Resend falla, no se pone la marca y se reintenta a los 10 minutos. No se manda si la primera cita ya empezó.
+- **Requiere** el secreto `RESEND_API_KEY` (sin él no pasa nada: `recordatorios()` devuelve `sinCorreo`, y Ajustes muestra un aviso). Remitente `Agenda de Citas <noreply@raceclubhub.com>` (variable `CORREO_REMITENTE`). Los enlaces del correo usan la clave KV `origen` (se guarda sola al abrir el panel) o la variable `SITIO_URL`.
+- **Config** por cuenta: `config.recordatorios = { diario, minutosAntes, semanal, horaSemanal }` (todo activo por defecto; el servidor sanea los valores). Botón "Enviarme un correo de prueba" (`POST /api/cuenta/recordatorio-prueba`, máx. 10 cada 15 min).
+- Costos: Resend gratis = 100 correos/día y 3.000/mes; una profesional manda ~30 al mes. KV: cada vuelta lee la lista de cuentas y la agenda de cada una (~145 vueltas al día).
+- Pruebas: `pruebas/recordatorios.mjs` (34, con reloj simulado) y `pruebas/recordatorios-dom.mjs` (11).
 
 ## 6b. Borrar datos de prueba
 
