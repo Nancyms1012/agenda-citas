@@ -32,7 +32,7 @@ ok(!log.some(x=>x.includes('vaciar'))&&prompts.length===1,'si no escribe BORRAR 
 ok(/1 citas, 3 fotos y 1 solicitudes/.test(prompts[0]),'el aviso dice cuánto se borra: '+prompts[0].split('\n')[0]);
 w.__resp='borrar'; w.document.querySelector('#vaciar').click(); await espera(100);
 ok(!log.some(x=>x.includes('vaciar')),'en minúscula tampoco (hay que escribir BORRAR)');
-w.__resp='BORRAR'; w.document.querySelector('#vaciar').click(); await espera(400);
+w.__resp='BORRAR'; w.document.querySelector('#vaciar').click(); await espera(2200);
 ok(log.filter(x=>x.includes('vaciar')).length===2&&body.confirmar==='BORRAR','repite por tandas hasta terminar (2 llamadas) enviando BORRAR');
 ok(w.document.querySelector('#sol-badge').classList.contains('oculto'),'después: sin solicitudes');
 ok(w.document.querySelectorAll('#lista-servicios .srv-fila').length===1&&w.document.querySelector('#titulo-negocio').textContent==='Uñas','se conservan servicios y nombre del negocio');
@@ -48,5 +48,5 @@ await espera(200);
 ok(!w.document.querySelector('#t-antes').classList.contains('oculto'),'admin: aparece la tarjeta de datos de antes');
 ok(/12 citas/.test(w.document.querySelector('#antes-info').textContent)&&/respaldo/.test(w.document.querySelector('#antes-info').textContent),'admin: describe citas y respaldo');
 w.prompt=()=> 'x'; w.document.querySelector('#antes-borrar').click(); await espera(100); ok(n===0,'admin: sin escribir BORRAR no borra');
-w.prompt=()=> 'BORRAR'; w.document.querySelector('#antes-borrar').click(); await espera(500);
+w.prompt=()=> 'BORRAR'; w.document.querySelector('#antes-borrar').click(); await espera(2200);
 ok(n===2&&body2.confirmar==='BORRAR','admin: borra por tandas enviando BORRAR');

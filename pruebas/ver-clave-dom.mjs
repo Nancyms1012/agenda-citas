@@ -2,7 +2,7 @@ import { JSDOM } from 'jsdom';
 import fs from 'fs';
 const p=new URL('../public/', import.meta.url).pathname;
 const ok=(c,m)=>{console.log(c?'ok':'FALLA',m); if(!c)process.exitCode=1};
-for (const [archivo, esperados] of [['index.html',['e-clave','r-clave','n-clave','n-clave2','cu-actual','cu-nueva']],['admin.html',['a-clave']]]) {
+for (const [archivo, esperados] of [['index.html',['e-clave','r-clave','n-clave','n-clave2','cu-correo-clave','cu-actual','cu-nueva']],['admin.html',['a-clave']]]) {
   const html=fs.readFileSync(p+archivo,'utf8').replace(/<script src="[^"]+"><\/script>/g,'').replace(/<link[^>]*stylesheet[^>]*>/g,'');
   const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://agenda.test/'});
   const d=dom.window.document;

@@ -25,11 +25,11 @@ public/ver-clave.js        botón Ver/Ocultar en todos los campos de contraseña
 public/banner.js           banner y tema de colores (c, s y vista previa en Ajustes)
 public/manifest.webmanifest, public/icons/   web app instalable
 public/styles.css, public/_headers
-pruebas/cuentas.mjs        92 pruebas · pruebas/recordatorios.mjs  34 pruebas de la API con KV simulado (ver pruebas/README.md)
+pruebas/cuentas.mjs        109 pruebas · pruebas/kv-real.mjs (KV con límites reales) · pruebas/recordatorios.mjs  34 pruebas de la API con KV simulado (ver pruebas/README.md)
 COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=18`, `app.js?v=19`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=6`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
+Versiones de caché actuales: `styles.css?v=18`, `app.js?v=21`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=8`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
 
 ## 3. Configuración de Cloudflare
 
@@ -103,15 +103,20 @@ Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal 
 - Costos: Resend gratis = 100 correos/día y 3.000/mes; una profesional manda ~30 al mes. KV: cada vuelta lee la lista de cuentas y la agenda de cada una (~145 vueltas al día).
 - Pruebas: `pruebas/recordatorios.mjs` (34, con reloj simulado) y `pruebas/recordatorios-dom.mjs` (11).
 
+## 6b-0. Límites del KV real (importante al tocar la API)
+
+El KV de Cloudflare NO se comporta como un Map: (1) **solo admite 1 escritura por segundo por clave** (borrar o escribir la misma clave dos veces en menos de 1 s da 429); (2) **las listas y lecturas pueden mostrar claves ya borradas hasta ~1 minuto**. Por eso: `escribirConReintento()` (guardar la agenda espera y reintenta), `borrarClaves()` (un error en una clave no frena las demás), no escribir y borrar la misma clave en una llamada, los contadores de intentos (`fallo()`) ignoran el 429, y los clientes hacen **pausa de 1,5 s entre tandas** de borrado/migración (máx. 60). La prueba `pruebas/kv-real.mjs` simula estos dos comportamientos (tarda ~1,5 min); `cuentas.mjs` usa un KV ideal que NO los detecta. Todo cambio que escriba o borre claves en bucle debe pasar `kv-real.mjs`.
+
 ## 6b. Borrar datos de prueba
 
+- **Correo equivocado**: Ajustes > Tu cuenta > *Cambiar correo* (pide la contraseña; `POST /api/cuenta/correo`) y, desde la administración, botón *Cambiar correo* por cuenta (`POST /api/admin/usuarios/:uid/correo`). Borrar una cuenta ahora pide escribir BORRAR (el aviso muestra el correo y sugiere cambiarlo en vez de borrar).
 - **Ajustes > Borrar citas y fotos** (`POST /api/cuenta/vaciar {confirmar:'BORRAR'}`): borra citas, fotos (`foto:`, `fsol:`), ubicaciones, solicitudes y los `tok:` de la cuenta; **conserva** servicios, horario, banner, colores y la cuenta. Por tandas (150 citas + 150 claves por llamada; el cliente repite mientras `pendiente:true`). Usa la clave temporal `limpiar` para los tokens pendientes.
 - **admin.html > Borrar datos de antes** (`POST /api/admin/borrar-antes {confirmar:'BORRAR'}`): borra la agenda de antes de las cuentas (si no se migró), sus fotos/solicitudes y `respaldo:agenda-antes-de-cuentas`. No toca cuentas. Se niega si hay una migración empezada.
 - Ambos exigen escribir BORRAR. No hay deshacer: exportar respaldo antes (el respaldo no incluye fotos).
 
 ## 7. Probado / no probado
 
-- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`, `pruebas/cabecera-dom.mjs`, `pruebas/modo-dom.mjs`, `pruebas/neutro-dom.mjs`, `pruebas/admin-tabs-dom.mjs`: botones de borrado, Ver/Ocultar contraseña, color de la barra superior y modo claro/oscuro con jsdom.
+- `pruebas/cuentas.mjs`: 90 pruebas de la API (todas ok). `pruebas/borrado-dom.mjs` y `pruebas/ver-clave-dom.mjs`, `pruebas/cabecera-dom.mjs`, `pruebas/modo-dom.mjs`, `pruebas/neutro-dom.mjs`, `pruebas/admin-tabs-dom.mjs`, `pruebas/correo-dom.mjs`: botones de borrado, Ver/Ocultar contraseña, color de la barra superior y modo claro/oscuro con jsdom.
 - Navegador de prueba (Playwright con fetch simulado): entrar, crear cuenta (código malo, enlace automático desde el nombre), sesión en encabezado, cuenta en Ajustes, olvidé contraseña sin correo, administración (clave mala, migración por tandas, cuentas e invitaciones), página pública por enlace (bueno, inexistente, incompleto).
 - `wrangler deploy --dry-run` ok.
 - **NO probado en producción** ni en celular real: todo lo de cuentas, la redirección `/<enlace>`, el correo de Resend, el vencimiento real de KV.

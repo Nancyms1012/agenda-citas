@@ -290,6 +290,12 @@
 <div class="tarjeta">
         <h2>Tu cuenta</h2>
         <p class="nota">Correo: <strong id="cu-email"></strong></p>
+        <details class="ayuda"><summary>Cambiar correo</summary>
+          <input type="email" id="cu-correo-nuevo" placeholder="Correo nuevo" autocomplete="email" style="margin-top:.4rem">
+          <input type="password" id="cu-correo-clave" placeholder="Tu contraseña" autocomplete="current-password" style="margin-top:.4rem">
+          <button class="btn sec chico" id="cu-correo-guardar" style="margin-top:.4rem">Cambiar correo</button>
+          <p class="nota">A este correo llegan los recordatorios y el enlace si olvidás tu contraseña.</p>
+        </details>
         <label for="cu-enlace">Tu enlace para las clientas</label>
         <div class="enlace-fila"><span class="enlace-base"></span><input type="text" id="cu-enlace" autocapitalize="off" maxlength="30"></div>
         <button class="btn sec chico" id="cu-enlace-guardar" style="margin-top:.4rem">Guardar enlace</button>
@@ -365,6 +371,6 @@
 
 <script src="banner.js?v=6"></script>
 <script src="ver-clave.js?v=1"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

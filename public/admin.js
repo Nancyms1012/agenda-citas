@@ -7,8 +7,9 @@ let E = null;
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toast(msg, mal) {
   const t = document.createElement('div'); t.className = 'toast' + (mal ? ' mal' : ''); t.textContent = msg;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
+  document.body.appendChild(t); setTimeout(() => t.remove(), mal ? 8000 : 3500); // los errores se quedan más tiempo
 }
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 async function copiar(t) { try { await navigator.clipboard.writeText(t); toast('Copiado'); } catch (e) { prompt('Copiá:', t); } }
 async function api(path, { method = 'GET', body } = {}) {
   const r = await fetch('/api/admin/' + path, {
@@ -67,6 +68,7 @@ function pintar() {
       <div class="det nota">${u.citas} citas · ${u.solicitudes} solicitudes · ${u.fotos} fotos</div>
       <div class="acciones">
         ${u.estado === 'activo' ? '<button class="btn sec chico" data-acc="suspender">Suspender</button>' : u.estado === 'suspendido' ? '<button class="btn sec chico" data-acc="activar">Activar</button>' : ''}
+        <button class="btn sec chico" data-acc="correo">Cambiar correo</button>
         <button class="btn sec chico" data-acc="reset">Enlace para contraseña nueva</button>
         <button class="btn rojo chico" data-acc="borrar">Borrar cuenta</button>
       </div>
@@ -122,12 +124,23 @@ $('#u-lista').addEventListener('click', async (e) => {
       const j = await api(`usuarios/${u.uid}/reset`, { method: 'POST' });
       copiar(j.enlace); toast('Enlace copiado. Vence en 1 hora y sirve una vez.');
     }
+    if (b.dataset.acc === 'correo') {
+      const nuevo = prompt(`Correo actual de ${u.negocio}: ${u.email}\n\nEscribí el correo correcto:`, u.email);
+      if (nuevo == null || !nuevo.trim()) return;
+      await api(`usuarios/${u.uid}/correo`, { method: 'POST', body: { email: nuevo } });
+      toast('Correo cambiado'); await cargar();
+    }
     if (b.dataset.acc === 'borrar') {
-      const conf = prompt(`Esto borra para siempre la cuenta de ${u.negocio}: citas, fotos, solicitudes y su enlace.\nPara confirmar, escribí su correo:`);
+      const conf = prompt(`Vas a borrar para siempre la cuenta de ${u.negocio} (${u.email}): citas, fotos, solicitudes y su enlace.\n\nSi solo escribió mal el correo, mejor cancelá y usá "Cambiar correo".\n\nPara confirmar, escribí BORRAR:`);
       if (conf == null) return;
       b.disabled = true;
       let j;
-      do { j = await api(`usuarios/${u.uid}/borrar`, { method: 'POST', body: { confirmar: conf } }); b.textContent = 'Borrando…'; } while (j.pendiente);
+      let vueltas = 0;
+      do {
+        if (vueltas++) await pausa(1500); // el KV tarda en reflejar los borrados
+        if (vueltas > 60) throw new Error('Tardó demasiado. Esperá un minuto y tocá "Borrar cuenta" de nuevo para terminar.');
+        j = await api(`usuarios/${u.uid}/borrar`, { method: 'POST', body: { confirmar: conf } }); b.textContent = 'Borrando…';
+      } while (j.pendiente);
       toast('Cuenta borrada'); await cargar();
     }
   } catch (err) { toast(err.message, true); b.disabled = false; }
@@ -161,7 +174,12 @@ $('#antes-borrar').addEventListener('click', async () => {
   let total = 0;
   try {
     let r;
-    do { r = await api('borrar-antes', { method: 'POST', body: { confirmar: 'BORRAR' } }); total += r.borradas || 0; $('#antes-msg').textContent = 'Borrando… ' + total; } while (r.pendiente);
+    let vueltas = 0;
+    do {
+      if (vueltas++) await pausa(1500);
+      if (vueltas > 60) throw new Error('Tardó demasiado. Esperá un minuto y tocá de nuevo para terminar.');
+      r = await api('borrar-antes', { method: 'POST', body: { confirmar: 'BORRAR' } }); total += r.borradas || 0; $('#antes-msg').textContent = 'Borrando… ' + total;
+    } while (r.pendiente);
     $('#antes-msg').textContent = ''; toast('Datos de antes borrados'); await cargar();
   } catch (e) { toast(e.message, true); $('#antes-msg').textContent = e.message; }
   $('#antes-borrar').disabled = false;

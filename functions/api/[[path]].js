@@ -77,6 +77,21 @@ function almacen(env, prefijo) {
     },
   };
 }
+/* Borra una lista de claves sin caerse: el KV real tarda hasta ~1 minuto en reflejar un borrado (la lista puede devolver
+   claves ya borradas) y limita a 1 escritura por segundo por clave; un error en una clave no debe frenar las demás. */
+async function borrarClaves(kv, lista) {
+  let bien = 0;
+  for (const k of lista) { try { await kv.delete(k); bien++; } catch (e) { /* ya borrada o hay que esperar: se reintenta en la próxima tanda */ } }
+  return bien;
+}
+/* KV solo admite 1 escritura por segundo por clave (429 si se pasa). Para la agenda, que se guarda en cada cambio,
+   se espera un poco y se reintenta en vez de fallar. */
+async function escribirConReintento(kv, k, v, opciones) {
+  for (let intento = 0; ; intento++) {
+    try { return await kv.put(k, v, opciones); }
+    catch (e) { if (intento >= 2) throw e; await new Promise((r) => setTimeout(r, 1100)); }
+  }
+}
 async function claves(env, pre, limite) { return almacen(env, '').claves(pre, limite); }
 async function leerDoc(kv) {
   const raw = await kv.get('agenda');
@@ -235,7 +250,7 @@ async function usuarioDeSesion(env, request) {
 async function bloqueado(env, quien) { return (+(await env.AGENDA_KV.get('intentos:' + quien)) || 0) >= 10; }
 async function fallo(env, quien) {
   const n = (+(await env.AGENDA_KV.get('intentos:' + quien)) || 0) + 1;
-  await env.AGENDA_KV.put('intentos:' + quien, String(n), { expirationTtl: 900 });
+  try { await env.AGENDA_KV.put('intentos:' + quien, String(n), { expirationTtl: 900 }); } catch (e) { /* 429: varios intentos en el mismo segundo; con uno que cuente basta */ }
 }
 async function enviarCorreo(env, para, asunto, html) {
   if (!env.RESEND_API_KEY) return false;
@@ -720,6 +735,19 @@ export async function onRequest({ request, env, params }) {
 
     if (recurso === 'cuenta') {
       if (m === 'GET' && !a) return J(publicoUsuario(yo));
+      if (m === 'POST' && a === 'correo') {
+        const body = await leerJSON(request);
+        if (!body || typeof body.clave !== 'string' || !igual(await hashClave(body.clave, yo.salt), yo.hash)) return J({ error: 'La contraseña no es correcta.' }, 400);
+        const nuevo = normEmail(body.email);
+        if (!RE_EMAIL.test(nuevo)) return J({ error: 'Escribí un correo válido.' }, 400);
+        if (nuevo === yo.email) return J({ ok: true, email: nuevo });
+        const otra = await KV.get('email:' + nuevo);
+        if (otra && otra !== yo.uid) return J({ error: 'Ese correo ya lo usa otra cuenta.' }, 409);
+        await KV.put('email:' + nuevo, yo.uid);
+        await KV.delete('email:' + yo.email);
+        yo.email = nuevo; delete yo._ses; await guardarUsuario(env, yo);
+        return J({ ok: true, email: nuevo });
+      }
       if (m === 'PUT' && a === 'enlace') {
         const body = await leerJSON(request);
         const slug = normSlug(body && body.enlace);
@@ -736,18 +764,23 @@ export async function onRequest({ request, env, params }) {
         const body = await leerJSON(request);
         if (!body || body.confirmar !== 'BORRAR') return J({ error: 'Para borrar, escribí BORRAR.' }, 400);
         const doc = await leerDoc(kv);
+        // Los enlaces (tok:) pendientes se llevan en memoria; solo se guarda 'limpiar' si sobran para la próxima tanda
+        // (KV no deja escribir y borrar la misma clave dentro de un mismo segundo).
+        let pend, habiaPendientes = false;
         if (doc && (doc.citas || []).length) {
-          await kv.put('limpiar', JSON.stringify(doc.citas.map((c) => c.token)));
-          await kv.put('agenda', JSON.stringify({ rev: (doc.rev || 0) + 1, config: doc.config, citas: [] }));
+          pend = doc.citas.map((c) => c.token);
+          await escribirConReintento(kv, 'agenda', JSON.stringify({ rev: (doc.rev || 0) + 1, config: doc.config, citas: [] }));
+        } else {
+          const raw = await kv.get('limpiar');
+          habiaPendientes = !!raw; pend = JSON.parse(raw || '[]');
         }
-        const pend = JSON.parse((await kv.get('limpiar')) || '[]');
         const lote = pend.splice(0, 150);
-        for (const t of lote) await KV.delete('tok:' + t);
-        if (pend.length) await kv.put('limpiar', JSON.stringify(pend)); else await kv.delete('limpiar');
+        await borrarClaves({ delete: (k) => KV.delete(k) }, lote.map((t) => 'tok:' + t));
+        if (pend.length) await kv.put('limpiar', JSON.stringify(pend)); else if (habiaPendientes) await kv.delete('limpiar');
         let borradas = lote.length;
         for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) {
           if (borradas >= 300) break;
-          for (const k of await kv.claves(pre, 300 - borradas)) { await kv.delete(k); borradas++; }
+          borradas += await borrarClaves(kv, await kv.claves(pre, 300 - borradas));
         }
         let pendiente = pend.length > 0;
         for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) if (!pendiente && (await kv.claves(pre, 1)).length) pendiente = true;
@@ -803,7 +836,7 @@ export async function onRequest({ request, env, params }) {
         const nuevo = { rev: revActual + 1, config: body.config, citas: body.citas };
         const texto = JSON.stringify(nuevo);
         if (texto.length > 4000000) return J({ error: 'Demasiados datos.' }, 413);
-        await kv.put('agenda', texto);
+        await escribirConReintento(kv, 'agenda', texto);
         for (const c of nuevos) await KV.put('tok:' + c.token, yo.uid);
         const tokensNuevos = new Set(body.citas.map((c) => c.token));
         for (const [t, c] of antes) if (!tokensNuevos.has(t)) await KV.delete('tok:' + t);
@@ -954,13 +987,26 @@ async function rutaAdmin(request, env, partes, origen) {
       u.estado = body.estado; await guardarUsuario(env, u);
       return J({ ok: true });
     }
+    if (r3 === 'correo') {
+      const body = (await leerJSON(request)) || {};
+      const nuevo = normEmail(body.email);
+      if (!RE_EMAIL.test(nuevo)) return J({ error: 'Escribí un correo válido.' }, 400);
+      if (nuevo === u.email) return J({ ok: true, email: nuevo });
+      const otra = await KV.get('email:' + nuevo);
+      if (otra && otra !== u.uid) return J({ error: 'Ese correo ya lo usa otra cuenta.' }, 409);
+      await KV.put('email:' + nuevo, u.uid);
+      await KV.delete('email:' + u.email);
+      await KV.delete('intentos:e:' + u.email);
+      u.email = nuevo; await guardarUsuario(env, u);
+      return J({ ok: true, email: nuevo });
+    }
     if (r3 === 'reset') {
       const t = await crearReset(env, u.uid);
       return J({ ok: true, enlace: `${origen}/?reset=${t}` });
     }
     if (r3 === 'borrar') {
       const body = (await leerJSON(request)) || {};
-      if (normEmail(body.confirmar) !== u.email) return J({ error: 'Para borrar, escribí el correo exacto de la cuenta.' }, 400);
+      if (String(body.confirmar || '').trim() !== 'BORRAR' && normEmail(body.confirmar) !== u.email) return J({ error: 'Para borrar, escribí BORRAR.' }, 400);
       const kv = almacen(env, `u:${u.uid}:`);
       if (u.estado !== 'borrando') { // primera tanda: quitar índices para que nada nuevo llegue
         u.estado = 'borrando'; await guardarUsuario(env, u);
@@ -971,8 +1017,8 @@ async function rutaAdmin(request, env, partes, origen) {
         return J({ ok: true, pendiente: true, borradas: 0 });
       }
       const lote = await kv.claves('', 300);
-      for (const k of lote) await kv.delete(k);
-      if (lote.length) return J({ ok: true, pendiente: true, borradas: lote.length });
+      const hechas = await borrarClaves(kv, lote);
+      if (lote.length) return J({ ok: true, pendiente: true, borradas: hechas });
       await KV.delete('user:' + u.uid);
       return J({ ok: true, pendiente: false });
     }
@@ -987,7 +1033,7 @@ async function rutaAdmin(request, env, partes, origen) {
     let borradas = 0;
     for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) {
       if (borradas >= 300) break;
-      for (const k of await viejoKV.claves(pre, 300 - borradas)) { await KV.delete(k); borradas++; }
+      borradas += await borrarClaves(viejoKV, await viejoKV.claves(pre, 300 - borradas));
     }
     let pendiente = false;
     for (const pre of ['foto:', 'fsol:', 'ubic:', 'sol:']) if (!pendiente && (await viejoKV.claves(pre, 1)).length) pendiente = true;
@@ -1030,7 +1076,7 @@ async function rutaAdmin(request, env, partes, origen) {
         else if (pre === 'fsol:') opc = { expiration: ahoraS() + DIAS_FOTOS * 86400 };
         else opc = undefined;
         if (v && opc !== null) await kv.put(k, v, opc || undefined); // fotos ya vencidas o sin cita no se pasan
-        await viejoKV.delete(k);
+        try { await viejoKV.delete(k); } catch (e) { /* ya borrada o hay que esperar */ }
         movidas++;
       }
       if (movidas >= 80) break;

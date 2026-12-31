@@ -104,16 +104,17 @@ async function api(path, { method = 'GET', body } = {}) {
   return j;
 }
 
-let guardando = false, pendiente = false;
+let guardando = false, pendiente = false, reintentosGuardar = 0;
 async function guardar() {
   if (guardando) { pendiente = true; return; }
   guardando = true; estado('Guardando…');
   try {
     const r = await api('/api/data', { method: 'PUT', body: { rev: S.rev, config: S.config, citas: S.citas } });
-    S.rev = r.rev; estado('Guardado ✓');
+    S.rev = r.rev; reintentosGuardar = 0; estado('Guardado ✓');
   } catch (e) {
     if (e.status === 409) { alert(e.message); location.reload(); return; }
-    estado('⚠️ Sin guardar'); toast(e.message + ' Se reintenta al próximo cambio.', true);
+    estado('⚠️ Sin guardar'); toast(e.message + ' Se reintenta en unos segundos.', true);
+    if (reintentosGuardar++ < 3) setTimeout(() => guardar(), 3000); // no dejar cambios sin guardar si fue un fallo pasajero
   } finally {
     guardando = false;
     if (pendiente) { pendiente = false; guardar(); }
@@ -197,6 +198,13 @@ $('#cu-enlace-guardar').addEventListener('click', async () => {
   if (!confirm(`Tu enlace va a ser ${urlBase()}${v}\nEl anterior deja de funcionar. ¿Seguir?`)) { pintarCuenta(); return; }
   try { cuenta.enlace = (await api('/api/cuenta/enlace', { method: 'PUT', body: { enlace: v } })).enlace; pintarCuenta(); pintarSolicitudes(); toast('Enlace guardado'); }
   catch (e) { toast(e.message, true); pintarCuenta(); }
+});
+$('#cu-correo-guardar').addEventListener('click', async () => {
+  try {
+    const j = await api('/api/cuenta/correo', { method: 'POST', body: { email: $('#cu-correo-nuevo').value, clave: $('#cu-correo-clave').value } });
+    cuenta.email = j.email; $('#cu-correo-nuevo').value = ''; $('#cu-correo-clave').value = '';
+    pintarCuenta(); pintarRecordatorios(); toast('Correo cambiado');
+  } catch (e) { toast(e.message, true); }
 });
 $('#cu-clave-guardar').addEventListener('click', async () => {
   try {
@@ -820,7 +828,12 @@ $('#vaciar').addEventListener('click', async () => {
   const msg = $('#vaciar-msg'); let total = 0;
   try {
     let j;
-    do { j = await api('/api/cuenta/vaciar', { method: 'POST', body: { confirmar: 'BORRAR' } }); total += j.borradas || 0; msg.textContent = 'Borrando… ' + total; } while (j.pendiente);
+    let vueltas = 0;
+    do {
+      if (vueltas++) await new Promise((r) => setTimeout(r, 1500)); // el KV tarda en reflejar los borrados
+      if (vueltas > 60) throw new Error('Tardó demasiado. Esperá un minuto y tocá de nuevo para terminar.');
+      j = await api('/api/cuenta/vaciar', { method: 'POST', body: { confirmar: 'BORRAR' } }); total += j.borradas || 0; msg.textContent = 'Borrando… ' + total;
+    } while (j.pendiente);
     await cargar(); // vuelve a leer la cuenta ya vacía
     msg.textContent = ''; toast('Listo: citas y fotos borradas');
   } catch (e) { toast(e.message, true); msg.textContent = e.message; }

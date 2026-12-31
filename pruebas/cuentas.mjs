@@ -170,4 +170,29 @@ ok(['color','colorTexto','fondo','tarjeta','letras','acento'].every(k=>grisH(pf[
 [,j]=await call('GET','/api/data',null,S(sesO));
 await call('PUT','/api/data',{rev:j.rev,config:{...j.config,perfil:{color:'#7b2cbf'}},citas:j.citas},S(sesO));
 [,j]=await call('GET','/api/publico/otra'); ok(j.perfil.color==='#7b2cbf'&&j.perfil.acento==='#333333','API: elegir color de banner ya no cambia el de los botones (cada uno es independiente)');
+
+// --- cuenta creada con un correo equivocado: cambiar el correo o borrarla
+store.delete('intentos:admin'); store.delete('intentos:inv');
+[,j]=await call('POST','/api/admin/invitaciones',{nota:'Mal'},A); const invM=j.codigo;
+[,j]=await call('POST','/api/auth/registro',{codigo:invM,email:'mal@equivocado.con',clave:'clave-segura-9',negocio:'Negocio Mal',enlace:'mal'}); const uidM=j.cuenta.uid, sesM=j.sesion;
+[s]=await call('POST',`/api/admin/usuarios/${uidM}/correo`,{email:'sin-arroba'},A); ok(s===400,'cambiar correo (admin): rechaza un correo inválido');
+[s]=await call('POST',`/api/admin/usuarios/${uidM}/correo`,{email:'nancy@correo.com'},A); ok(s===409,'cambiar correo (admin): rechaza un correo que ya usa otra cuenta');
+[s]=await call('POST',`/api/admin/usuarios/${uidM}/correo`,{email:'bien@correcto.com'}); ok(s===401,'cambiar correo (admin): exige la clave de administradora');
+[s,j]=await call('POST',`/api/admin/usuarios/${uidM}/correo`,{email:' BIEN@Correcto.com '},A); ok(s===200&&j.email==='bien@correcto.com','cambiar correo (admin): lo guarda normalizado');
+[s]=await call('POST','/api/auth/login',{email:'bien@correcto.com',clave:'clave-segura-9'}); ok(s===200,'entra con el correo nuevo');
+[s]=await call('POST','/api/auth/login',{email:'mal@equivocado.con',clave:'clave-segura-9'}); ok(s===401,'el correo equivocado ya no sirve');
+ok(!store.has('email:mal@equivocado.con')&&store.get('email:bien@correcto.com').v===uidM,'los índices de correo quedan bien');
+[,j]=await call('GET','/api/data',null,S(sesM)); ok(j.cuenta.email==='bien@correcto.com'&&j.cuenta.enlace==='mal','la cuenta mantiene su enlace y datos');
+// desde la propia cuenta
+[s]=await call('POST','/api/cuenta/correo',{email:'otro@correcto.com',clave:'mala-clave'},S(sesM)); ok(s===400,'cambiar correo (cuenta): pide la contraseña correcta');
+[s]=await call('POST','/api/cuenta/correo',{email:'nancy@correo.com',clave:'clave-segura-9'},S(sesM)); ok(s===409,'cambiar correo (cuenta): rechaza uno que ya existe');
+[s]=await call('POST','/api/cuenta/correo',{email:'nada',clave:'clave-segura-9'},S(sesM)); ok(s===400,'cambiar correo (cuenta): rechaza uno inválido');
+[s]=await call('POST','/api/cuenta/correo',{email:'otro@correcto.com',clave:'clave-segura-9'}); ok(s===401,'cambiar correo (cuenta): exige sesión');
+[s,j]=await call('POST','/api/cuenta/correo',{email:'Otro@Correcto.com',clave:'clave-segura-9'},S(sesM)); ok(s===200&&j.email==='otro@correcto.com','cambiar correo (cuenta): funciona');
+[s]=await call('POST','/api/auth/login',{email:'otro@correcto.com',clave:'clave-segura-9'}); ok(s===200,'entra con el correo cambiado desde la cuenta');
+// borrar con la palabra BORRAR (sin tener que recordar el correo)
+[s]=await call('POST',`/api/admin/usuarios/${uidM}/borrar`,{confirmar:'hola'},A); ok(s===400,'borrar: un texto cualquiera no sirve');
+[s]=await call('POST',`/api/admin/usuarios/${uidM}/borrar`,{confirmar:'borrar'},A); ok(s===400,'borrar: en minúscula tampoco');
+vueltas=0; do { [s,j]=await call('POST',`/api/admin/usuarios/${uidM}/borrar`,{confirmar:'BORRAR'},A); vueltas++; } while(j.pendiente&&vueltas<20);
+ok(s===200&&!j.pendiente&&!store.has('user:'+uidM)&&!store.has('email:otro@correcto.com')&&!store.has('slug:mal'),'borrar con BORRAR: cuenta, correo y enlace desaparecen');
 console.log('operaciones KV totales:',ops);
