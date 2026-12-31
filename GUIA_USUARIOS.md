@@ -73,9 +73,11 @@ Las solicitudes nuevas pueden tardar hasta un minuto en aparecer: tocá **↻ Ac
 
 La pestaña **Calendario** tiene tres vistas: **Día**, **Semana** y **Mes**.
 
-- **Mes**: cada día muestra cuántas citas tiene. Los días sin atención salen en gris y el 📷 indica fotos nuevas. Al tocar un día se abre su página con las citas; **✕ Cerrar** vuelve al mes y las flechas pasan al día anterior o al siguiente.
-- **Semana**: de lunes a domingo. Al tocar un día o una cita se abre ese día.
-- **Día**: las citas de un solo día.
+- **Mes**: cada día muestra cuántas citas tiene, su **porcentaje de ocupación** y una barrita que se llena según qué tan lleno está. Los días sin atención salen en gris y el 📷 indica fotos nuevas. Al tocar un día se abre su página con las citas; **✕ Cerrar** vuelve al mes y las flechas pasan al día anterior o al siguiente.
+- **Semana**: de lunes a domingo. Cada día muestra cuántas citas tiene y su porcentaje de ocupación. Al tocar un día o una cita se abre ese día.
+- **Día**: las citas de un solo día, con su **ocupación** arriba.
+
+**¿Cómo se calcula la ocupación?** Es el tiempo de tus citas dividido entre el tiempo de tu horario de ese día. Por ejemplo, si atendés de 9:00 a. m. a 5:00 p. m. (8 horas) y tenés citas por 5 horas, el día está al 63%. No cuenta las citas canceladas ni el tiempo que quede fuera de tu horario, y si dos citas se traslapan ese tiempo se cuenta una sola vez. Los días que no atendés no muestran porcentaje, y los días sin citas tampoco.
 
 **Crear una cita** con **+ Nueva cita**:
 1. Escribí el nombre de la clienta y su teléfono (con 8 dígitos basta, la app agrega el 506).

@@ -67,7 +67,7 @@ pagina = f'''<!DOCTYPE html>
 <meta name="robots" content="noindex,nofollow">
 <title>{html.escape(titulo)} · Agenda de Citas</title>
 <script src="modo.js?v=2"></script>
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
 <!-- ARCHIVO GENERADO: no editar a mano. Editá GUIA_USUARIOS.md y ejecutá: python3 tools/generar-ayuda.py -->

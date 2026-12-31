@@ -41,7 +41,7 @@ public/
 pruebas/                    ver sección 10
 ```
 
-**Versiones de caché actuales** (subirlas con cada cambio del archivo): `styles.css?v=19`, `app.js?v=21`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=9`, `ver-clave.js?v=1`, `modo.js?v=2`.
+**Versiones de caché actuales** (subirlas con cada cambio del archivo): `styles.css?v=20`, `app.js?v=22`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=9`, `ver-clave.js?v=1`, `modo.js?v=2`.
 
 ## 3. Configuración de Cloudflare (ya hecha)
 
@@ -93,6 +93,7 @@ En el navegador: `agenda_sesion`, `agenda_modo`, `agenda_vistas` (fotos ya vista
 ## 6. Funciones
 
 - **Panel**: calendario Día/Semana/Mes (al tocar un día en Mes/Semana se abre la página del día con ✕ Cerrar); citas con servicio, horario, aviso de traslape y de fuera de horario, A domicilio + dirección, estados, notas; botón de WhatsApp (`whatsapp://send`, abre la app); fotos y ubicación de la clienta; Solicitudes (Agendar por opción: pasa datos, fotos y ubicación a la cita); Servicios; Ajustes (apariencia, ayuda, negocio, banner y colores, horario, recordatorios, mensaje de WhatsApp, calendario sincronizado, respaldo JSON sin fotos, borrar citas y fotos, tu cuenta).
+- **Ocupación por día** (solo en el panel, calculada en `ocupacion(fecha)` de `app.js`, sin tocar el servidor): minutos con citas ÷ minutos del horario de ese día; excluye canceladas, recorta lo que queda fuera del horario, cuenta una sola vez los traslapes y cuenta las realizadas. Días cerrados o sin citas válidas no muestran porcentaje (la página del día muestra 0% si está abierto). Se ve en cada día del Mes (porcentaje + barrita), en el encabezado de cada día de la Semana ("2 citas · 38%") y arriba de la página del Día. Nancy la pidió al final; no se agregó un promedio mensual ni se incluye en los correos de recordatorio (ideas posibles).
 - **Calendario sincronizado**: enlace de suscripción secreto (`webcal://`, Google, Outlook) con citas desde 60 días atrás, sin canceladas; la clienta tiene su `.ics` con alarma 1 h antes.
 - **Colores** (por defecto SIN color, grises; iguales en `banner.js TEMA_DEFECTO`, `perfilPublico()` y `:root` de `styles.css`: banner `#f2f2f2`/letras `#222`, fondo `#f7f7f7`, recuadros `#fff`, letras `#222`, botones `#333`; si se cambia un default, cambiar los tres). Seis colores independientes; las páginas de clientas usan los seis (`aplicarTema`); el panel usa el banner en su barra superior (`pintarCabecera`) y "Botones" como acento (`aplicarAcentoPanel`); fondo/recuadros/letras del panel siguen el modo claro/oscuro. Las variables `--rosa*` significan "acento" (nombre heredado). Colores de estado fijos: verde = realizada/WhatsApp, rojo = eliminar, amarillo = nuevo.
 - **Modo claro/oscuro/automático**: por dispositivo, solo en panel/admin/guía. Los colores del panel son variables (`--superficie`, `--superficie-2/3`, `--campo`, `--campo-texto`, `--apagado`, `--verde-bg`, `--verde-borde`): **si se agrega una, definirla también en el bloque `html[data-modo="oscuro"]`**.
@@ -142,7 +143,7 @@ node pruebas/cuentas.mjs         # 118: cuentas, aislamiento, borrados, migraci�
 node pruebas/recordatorios.mjs   # 34: reloj simulado + Resend de mentira
 node pruebas/kv-real.mjs         # KV con límites reales (~1,5 min): vaciar, borrar, guardar seguido, códigos nuevos
 node pruebas/*-dom.mjs           # pantallas con jsdom: borrado, ver-clave, cabecera, modo, neutro, admin-tabs, correo,
-                                 #   recordatorios, invitacion, guia
+                                 #   recordatorios, invitacion, guia, ocupacion
 python3 tools/generar-ayuda.py --check
 ```
 - Node solo con `bash -lc 'node ...'`. Validar con `node --check`.

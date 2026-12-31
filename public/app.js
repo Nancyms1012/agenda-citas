@@ -252,6 +252,23 @@ function enlacesUbic(u) {
 }
 function nuevasFotos(c) { return (S.fotos[c.token] || 0) > (vistas[c.token] || 0); }
 
+/* Ocupación de un día = minutos con citas ÷ minutos de tu horario de ese día.
+   No cuenta las canceladas ni el tiempo fuera del horario, y si dos citas se traslapan ese tiempo se cuenta una sola vez.
+   Devuelve null si el día no se atiende. */
+function ocupacion(fecha) {
+  const h = S.config.horario[dowDe(fecha)];
+  if (!h || !h.abierto) return null;
+  const ini = aMin(h.desde), fin = aMin(h.hasta), total = fin - ini;
+  if (total <= 0) return null;
+  const tramos = citasDe(fecha).filter((c) => c.estado !== 'cancelada')
+    .map((c) => [Math.max(ini, aMin(c.hora)), Math.min(fin, aMin(c.hora) + (+c.duracion || 0))])
+    .filter(([x, y]) => y > x).sort((p, q) => p[0] - q[0]);
+  let ocupados = 0, cursor = ini;
+  for (const [x, y] of tramos) { if (y <= cursor) continue; ocupados += y - Math.max(x, cursor); cursor = y; }
+  return { pct: Math.round((100 * ocupados) / total), ocupados, total };
+}
+function duracionTxt(min) { const h = Math.floor(min / 60), m = min % 60; return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`; }
+
 function pintarCalendario() {
   const y = mes.getFullYear(), m = mes.getMonth();
   $('#mes-titulo').textContent = `${MESES[m]} ${y}`;
@@ -267,7 +284,9 @@ function pintarCalendario() {
     const lista = porFecha[f] || [];
     const cerrado = !S.config.horario[dowDe(f)].abierto;
     const cls = ['dia', cerrado ? 'cerrado' : '', f === hoy ? 'hoy' : '', f === diaSel ? 'sel' : ''].join(' ');
-    html += `<button class="${cls}" data-f="${f}">${d}${lista.some(nuevasFotos) ? '<span class="cam">📷</span>' : ''}${lista.length ? `<span class="n">${lista.length}</span>` : ''}</button>`;
+    const oc = ocupacion(f);
+    const barra = oc && oc.pct > 0 ? `<span class="oc">${oc.pct}%</span><span class="oc-barra" style="width:${Math.min(oc.pct, 100)}%"></span>` : '';
+    html += `<button class="${cls}" data-f="${f}" ${oc ? `title="Ocupación: ${oc.pct}%"` : ''}>${d}${lista.some(nuevasFotos) ? '<span class="cam">📷</span>' : ''}${lista.length ? `<span class="n">${lista.length}</span>` : ''}${barra}</button>`;
   }
   $('#cal').innerHTML = html;
 
@@ -318,8 +337,11 @@ function pintarSemana() {
     const f = sumarDias(ini, i);
     const cerrado = !S.config.horario[dowDe(f)].abierto;
     const lista = citasDe(f);
+    const nCitas = lista.filter((c) => c.estado !== 'cancelada').length;
+    const oc = ocupacion(f);
+    const resumen = [nCitas ? `${nCitas} ${nCitas === 1 ? 'cita' : 'citas'}` : '', oc && oc.pct > 0 ? `${oc.pct}%` : ''].filter(Boolean).join(' · ');
     html += `<div class="sem-dia ${cerrado ? 'cerrado' : ''} ${f === hoy ? 'hoy' : ''}">
-      <button class="sem-cab" data-f="${f}"><span>${fechaLarga(f)}</span><span>${lista.filter((c) => c.estado !== 'cancelada').length || ''}</span></button>
+      <button class="sem-cab" data-f="${f}"><span>${fechaLarga(f)}</span><span>${resumen}</span></button>
       ${lista.map((c) => `<button class="sem-cita ${esc(c.estado)}" data-f="${f}"><span class="h">${hora12(c.hora)}</span>${esc(c.nombre)} · ${esc(c.servicio)}${nuevasFotos(c) ? ' 📷' : ''}${c.estado === 'realizada' ? ' ✔' : ''}${S.ubic[c.token] ? ' 📍' : ''}${c.domicilio ? `<span class="dom">🏠 ${esc(c.domicilio)}</span>` : ''}</button>`).join('')
         || `<div class="sem-vacia">${cerrado ? 'Sin atención' : 'Sin citas'}</div>`}
     </div>`;
@@ -352,6 +374,8 @@ function pintarDia() {
   const lista = citasDe(diaSel);
   const h = S.config.horario[dowDe(diaSel)];
   let html = h.abierto ? '' : '<p class="nota">Día sin atención según tu horario.</p>';
+  const oc = ocupacion(diaSel);
+  if (oc) html += `<div class="ocupacion"><div class="ocupacion-cab"><span>Ocupación</span><strong>${oc.pct}%</strong></div><div class="ocupacion-fondo"><span class="oc-barra" style="width:${Math.min(oc.pct, 100)}%"></span></div><div class="nota">${duracionTxt(oc.ocupados)} con citas de ${duracionTxt(oc.total)} de atención</div></div>`;
   if (!lista.length) html += '<div class="vacio-msg">No hay citas este día.</div>';
   html += lista.map((c) => {
     const fin = deMin(aMin(c.hora) + (+c.duracion || 0));

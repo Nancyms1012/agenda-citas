@@ -233,3 +233,13 @@ ol.toc{columns:1;margin:.3rem 0 0}
 ol.toc a{color:var(--rosa-osc);text-decoration:none}
 ol.toc a:hover{text-decoration:underline}
 html{scroll-behavior:smooth}
+
+/* Ocupación por día */
+.cal .dia .oc{position:absolute;left:4px;bottom:6px;font-size:.6rem;font-weight:600;opacity:.75}
+.cal .dia .oc-barra{position:absolute;left:0;bottom:0;height:4px;background:var(--rosa);border-radius:0 3px 0 8px;opacity:.65}
+.cal .dia.sel .oc-barra{background:#fff}
+.ocupacion{margin:.2rem 0 .8rem}
+.ocupacion-cab{display:flex;justify-content:space-between;align-items:baseline;font-size:.9rem}
+.ocupacion-cab strong{font-size:1.2rem}
+.ocupacion-fondo{height:8px;border-radius:999px;background:var(--superficie-2,#eee);overflow:hidden;margin:.25rem 0}
+.ocupacion-fondo .oc-barra{display:block;height:100%;background:var(--rosa);border-radius:999px;opacity:1}

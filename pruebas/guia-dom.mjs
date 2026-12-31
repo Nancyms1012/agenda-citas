@@ -44,3 +44,6 @@ ok(/DIAS_FOTOS = 30/.test(api)&&/\*\*30 días después de la fecha de la cita\*\
 ok(/SESION_DIAS = 60/.test(api)&&/dura 60 días/.test(guia),'la sesión dura 60 días (código y guía)');
 ok(/>= 10/.test(api)&&/10 veces/.test(guia)&&/15 minutos/.test(guia),'bloqueo de 10 intentos y 15 minutos (código y guía)');
 ok(/minutosAntes: min >= 15/.test(api.replace(/\s+/g,' '))||/min >= 15 && min <= 240/.test(api),'los recordatorios admiten minutos configurables');
+// 6) la ocupación: la guía la explica y el panel la calcula
+ok(/porcentaje de ocupación/.test(guia)&&/¿Cómo se calcula la ocupación\?/.test(guia),'la guía explica la ocupación por día');
+ok(/function ocupacion\(fecha\)/.test(panel)&&/class="oc"/.test(panel)&&/Ocupación/.test(panel),'el panel calcula y muestra la ocupación');

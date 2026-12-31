@@ -20,6 +20,7 @@ python3 tools/generar-ayuda.py --check               # la guía de la app coinci
 | `ver-clave-dom.mjs`, `borrado-dom.mjs`, `correo-dom.mjs` | botón Ver/Ocultar contraseña, botones de borrado, cambiar correo y borrar cuenta |
 | `admin-tabs-dom.mjs`, `invitacion-dom.mjs` | pestañas de administración y código de invitación recién creado |
 | `recordatorios-dom.mjs` | tarjeta de recordatorios en Ajustes y correo de prueba |
+| `ocupacion-dom.mjs` | porcentaje de ocupación por día: traslapes, canceladas, fuera de horario, días cerrados; en Mes, Semana y Día |
 | `guia-dom.mjs` | la guía de usuarias coincide con la app (botones, secciones y límites) |
 
 **jsdom** no está en el repo: en una carpeta temporal `npm install jsdom@24` y crear el enlace `pruebas/node_modules` hacia ella (también está en `.gitignore`).
