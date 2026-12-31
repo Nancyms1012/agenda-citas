@@ -122,9 +122,11 @@ En el navegador: `agenda_sesion`, `agenda_modo`, `agenda_vistas` (fotos ya vista
 
 **Confirmado por Nancy en producción** (ella lo reportó o lo usó): entrar a `/admin.html` y crear códigos de invitación (después del arreglo, el código se ve al crearlo); crear cuenta con código; cambiar correo; borrar una cuenta y volver a crearla con el correo correcto; **el correo de prueba de recordatorios llegó**; con la primera versión (antes de las cuentas): agendar una cita, recibir el mensaje de WhatsApp con el enlace y subir fotos desde el enlace de la clienta.
 
-**Sin confirmar por ella**: que vio las fotos en el panel (botón 📷 Fotos); el modo claro/oscuro, el tema gris y las pestañas de administración (nunca llegó una captura; yo tampoco pude verlos).
+**Los colores quedaron bien** (Nancy lo confirmó al final de la sesión: tema por defecto en grises y colores personalizables).
 
-**Probado solo en simulación** (jsdom y KV simulado; el navegador Playwright del sandbox quedó bloqueado, **nunca vi capturas del tema gris ni del modo oscuro**): diseño visual de esas dos cosas, `kv-real.mjs`, cálculo de recordatorios con reloj simulado.
+**Sin confirmar por ella**: que vio las fotos en el panel (botón 📷 Fotos); el modo oscuro y las pestañas de administración (no llegó ninguna captura; yo tampoco pude verlos).
+
+**Probado solo en simulación** (jsdom y KV simulado; el navegador Playwright del sandbox quedó bloqueado, **nunca vi capturas del tema gris ni del modo oscuro** (Nancy confirmó después que los colores se ven bien)): diseño visual de esas dos cosas, `kv-real.mjs`, cálculo de recordatorios con reloj simulado.
 
 **Sin probar todavía en la vida real**:
 1. El **aviso automático del cron** (día y lunes): crear una cita de hoy a ≥ 1 h 10 min y esperar el correo; revisar en Cloudflare que el cron esté en Trigger Events.
