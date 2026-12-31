@@ -25,7 +25,7 @@ public/ver-clave.js        botón Ver/Ocultar en todos los campos de contraseña
 public/banner.js           banner y tema de colores (c, s y vista previa en Ajustes)
 public/manifest.webmanifest, public/icons/   web app instalable
 public/styles.css, public/_headers
-pruebas/cuentas.mjs        109 pruebas · pruebas/kv-real.mjs (KV con límites reales) · pruebas/recordatorios.mjs  34 pruebas de la API con KV simulado (ver pruebas/README.md)
+pruebas/cuentas.mjs        118 pruebas · pruebas/kv-real.mjs (KV con límites reales) · pruebas/recordatorios.mjs  34 pruebas de la API con KV simulado (ver pruebas/README.md)
 COSTOS.md                  cálculo de costos
 ```
 
@@ -106,6 +106,10 @@ Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal 
 ## 6b-0. Límites del KV real (importante al tocar la API)
 
 El KV de Cloudflare NO se comporta como un Map: (1) **solo admite 1 escritura por segundo por clave** (borrar o escribir la misma clave dos veces en menos de 1 s da 429); (2) **las listas y lecturas pueden mostrar claves ya borradas hasta ~1 minuto**. Por eso: `escribirConReintento()` (guardar la agenda espera y reintenta), `borrarClaves()` (un error en una clave no frena las demás), no escribir y borrar la misma clave en una llamada, los contadores de intentos (`fallo()`) ignoran el 429, y los clientes hacen **pausa de 1,5 s entre tandas** de borrado/migración (máx. 60). (3) **las listas tardan hasta ~1 minuto en mostrar claves NUEVAS**: lo que se acaba de crear no sale en `list()`. Casos ya cubiertos: los códigos de invitación recién creados se muestran al instante y se piden aparte con `GET /api/admin/estado?codigos=A,B` (se leen con `get`, que es inmediato; el navegador los recuerda en `localStorage 'agenda_admin_codigos'`). Casos NO cubiertos (aceptados): una cuenta, solicitud o foto nueva puede tardar hasta un minuto en verse en su lista; hay botón/nota para actualizar. Regla: **lo que el usuario acaba de crear debe mostrarse desde la respuesta del servidor, no volviendo a listar**. La prueba `pruebas/kv-real.mjs` simula estos dos comportamientos (tarda ~1,5 min); `cuentas.mjs` usa un KV ideal que NO los detecta. Todo cambio que escriba o borre claves en bucle debe pasar `kv-real.mjs`.
+
+## 6b-1. Índices de correo y enlace (`email:` y `slug:`)
+
+Cada cuenta tiene índices `email:<correo>` y `slug:<enlace>` -> uid. **Nunca decidir que un correo/enlace está ocupado solo porque el índice existe**: se usa `indiceOcupado()`, que comprueba que la cuenta a la que apunta exista, no esté en borrado y siga usando ese valor; si no, el índice es huérfano (borrado a medias) y se sobrescribe al registrar. El login también exige `u.email === email`. Borrar una cuenta quita al final `email:`/`slug:` actuales aunque hayan cambiado durante el borrado, y no se puede cambiar el correo de una cuenta en estado `borrando`. Un borrado reciente puede tardar hasta ~1 min en verse desde otros puntos de Cloudflare (el mensaje 409 lo explica).
 
 ## 6b. Borrar datos de prueba
 

@@ -17,5 +17,5 @@ Necesita `jsdom` (`npm install jsdom@24` en una carpeta temporal; no se instala 
 `neutro-dom.mjs`, `modo-dom.mjs`, `cabecera-dom.mjs`, `ver-clave-dom.mjs`, `borrado-dom.mjs` usan jsdom: ejecutar con `node_modules` de jsdom a mano (en el sandbox: enlace simbólico `pruebas/node_modules` hacia una carpeta temporal con `npm install jsdom@24`; está en .gitignore).
 `cuentas.mjs` ahora tiene 92 pruebas.
 
-`kv-real.mjs`: KV que imita los límites reales (1 escritura/s por clave, listas desactualizadas). Tarda ~1,5 min. `correo-dom.mjs`: cambiar correo y borrar cuenta en pantalla. `cuentas.mjs`: 109 pruebas.
+`kv-real.mjs`: KV que imita los límites reales (1 escritura/s por clave, listas desactualizadas). Tarda ~1,5 min. `correo-dom.mjs`: cambiar correo y borrar cuenta en pantalla. `cuentas.mjs`: 118 pruebas (incluye índices huérfanos).
 `invitacion-dom.mjs`: el código de invitación recién creado se ve al instante aunque la lista de KV tarde.

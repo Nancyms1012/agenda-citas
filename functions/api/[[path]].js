@@ -229,6 +229,15 @@ async function leerUsuario(env, uid) {
   const raw = await env.AGENDA_KV.get('user:' + uid);
   return raw ? JSON.parse(raw) : null;
 }
+/* ¿Está ocupado este correo o enlace? Se comprueba que la cuenta a la que apunta el índice TODAVÍA exista, esté activa o
+   suspendida (no en borrado) y siga usando ese valor. Si no, el índice quedó huérfano (por un borrado a medias) y se
+   considera libre: se sobrescribe al registrar. `exceptoUid` es la propia cuenta (para cambiar su correo/enlace). */
+async function indiceOcupado(env, tipo, valor, exceptoUid) {
+  const uid = await env.AGENDA_KV.get(tipo + ':' + valor);
+  if (!uid || uid === exceptoUid) return false;
+  const u = await leerUsuario(env, uid);
+  return !!u && u.estado !== 'borrando' && u[tipo === 'email' ? 'email' : 'slug'] === valor;
+}
 async function guardarUsuario(env, u) { await env.AGENDA_KV.put('user:' + u.uid, JSON.stringify(u)); }
 function publicoUsuario(u) { return { uid: u.uid, email: u.email, enlace: u.slug, negocio: u.negocio, estado: u.estado, creado: u.creado }; }
 async function nuevaSesion(env, uid) {
@@ -492,8 +501,8 @@ export async function onRequest({ request, env, params }) {
         if (!claveValida(body.clave)) return J({ error: 'La contraseña debe tener al menos 8 caracteres.' }, 400);
         if (negocio.length < 2) return J({ error: 'Escribí el nombre de tu negocio.' }, 400);
         if (!RE_SLUG.test(slug) || RESERVADOS.has(slug)) return J({ error: 'Elegí otro enlace: de 3 a 30 letras, números o guiones.' }, 400);
-        if (await KV.get('email:' + email)) return J({ error: 'Ya existe una cuenta con ese correo.' }, 409);
-        if (await KV.get('slug:' + slug)) return J({ error: 'Ese enlace ya lo usa otra persona. Elegí otro.' }, 409);
+        if (await indiceOcupado(env, 'email', email)) return J({ error: 'Ya existe una cuenta con ese correo. Si la acabás de borrar, esperá un minuto y probá de nuevo.' }, 409);
+        if (await indiceOcupado(env, 'slug', slug)) return J({ error: 'Ese enlace ya lo usa otra persona. Elegí otro. (Si era de una cuenta que acabás de borrar, esperá un minuto.)' }, 409);
         const uid = hexAleatorio(8), salt = hexAleatorio(16);
         const u = { uid, email, slug, negocio, salt, hash: await hashClave(body.clave, salt), estado: 'activo', creado: Date.now(), invitacion: JSON.parse(inv).nota || '' };
         await guardarUsuario(env, u);
@@ -507,7 +516,8 @@ export async function onRequest({ request, env, params }) {
         const email = normEmail(body.email);
         if (await bloqueado(env, 'e:' + email)) return J({ error: 'Demasiados intentos. Esperá 15 minutos.' }, 429);
         const uid = await KV.get('email:' + email);
-        const u = uid && (await leerUsuario(env, uid));
+        const u0 = uid && (await leerUsuario(env, uid));
+        const u = u0 && u0.email === email ? u0 : null; // un índice viejo no da acceso
         if (!u || typeof body.clave !== 'string' || !igual(await hashClave(body.clave, u.salt), u.hash)) {
           await fallo(env, 'e:' + email);
           return J({ error: 'Correo o contraseña incorrectos.' }, 401);
@@ -741,8 +751,7 @@ export async function onRequest({ request, env, params }) {
         const nuevo = normEmail(body.email);
         if (!RE_EMAIL.test(nuevo)) return J({ error: 'Escribí un correo válido.' }, 400);
         if (nuevo === yo.email) return J({ ok: true, email: nuevo });
-        const otra = await KV.get('email:' + nuevo);
-        if (otra && otra !== yo.uid) return J({ error: 'Ese correo ya lo usa otra cuenta.' }, 409);
+        if (await indiceOcupado(env, 'email', nuevo, yo.uid)) return J({ error: 'Ese correo ya lo usa otra cuenta.' }, 409);
         await KV.put('email:' + nuevo, yo.uid);
         await KV.delete('email:' + yo.email);
         yo.email = nuevo; delete yo._ses; await guardarUsuario(env, yo);
@@ -753,7 +762,7 @@ export async function onRequest({ request, env, params }) {
         const slug = normSlug(body && body.enlace);
         if (!RE_SLUG.test(slug) || RESERVADOS.has(slug)) return J({ error: 'Elegí otro enlace: de 3 a 30 letras, números o guiones.' }, 400);
         if (slug === yo.slug) return J({ ok: true, enlace: slug });
-        if (await KV.get('slug:' + slug)) return J({ error: 'Ese enlace ya lo usa otra persona.' }, 409);
+        if (await indiceOcupado(env, 'slug', slug, yo.uid)) return J({ error: 'Ese enlace ya lo usa otra persona.' }, 409);
         await KV.put('slug:' + slug, yo.uid);
         await KV.delete('slug:' + yo.slug);
         yo.slug = slug; delete yo._ses; await guardarUsuario(env, yo);
@@ -1000,8 +1009,8 @@ async function rutaAdmin(request, env, partes, origen) {
       const nuevo = normEmail(body.email);
       if (!RE_EMAIL.test(nuevo)) return J({ error: 'Escribí un correo válido.' }, 400);
       if (nuevo === u.email) return J({ ok: true, email: nuevo });
-      const otra = await KV.get('email:' + nuevo);
-      if (otra && otra !== u.uid) return J({ error: 'Ese correo ya lo usa otra cuenta.' }, 409);
+      if (u.estado === 'borrando') return J({ error: 'Esa cuenta se está borrando.' }, 409);
+      if (await indiceOcupado(env, 'email', nuevo, u.uid)) return J({ error: 'Ese correo ya lo usa otra cuenta.' }, 409);
       await KV.put('email:' + nuevo, u.uid);
       await KV.delete('email:' + u.email);
       await KV.delete('intentos:e:' + u.email);
@@ -1027,6 +1036,7 @@ async function rutaAdmin(request, env, partes, origen) {
       const lote = await kv.claves('', 300);
       const hechas = await borrarClaves(kv, lote);
       if (lote.length) return J({ ok: true, pendiente: true, borradas: hechas });
+      for (const k of ['email:' + u.email, 'slug:' + u.slug]) { try { if ((await KV.get(k)) === u.uid) await KV.delete(k); } catch (e) { /* ya borrado */ } }
       await KV.delete('user:' + u.uid);
       return J({ ok: true, pendiente: false });
     }

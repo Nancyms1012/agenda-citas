@@ -195,4 +195,28 @@ ok(!store.has('email:mal@equivocado.con')&&store.get('email:bien@correcto.com').
 [s]=await call('POST',`/api/admin/usuarios/${uidM}/borrar`,{confirmar:'borrar'},A); ok(s===400,'borrar: en minúscula tampoco');
 vueltas=0; do { [s,j]=await call('POST',`/api/admin/usuarios/${uidM}/borrar`,{confirmar:'BORRAR'},A); vueltas++; } while(j.pendiente&&vueltas<20);
 ok(s===200&&!j.pendiente&&!store.has('user:'+uidM)&&!store.has('email:otro@correcto.com')&&!store.has('slug:mal'),'borrar con BORRAR: cuenta, correo y enlace desaparecen');
+
+// --- índices huérfanos: el correo o el enlace quedaron anotados pero la cuenta ya no existe (borrado a medias)
+store.delete('intentos:admin'); store.delete('intentos:inv'); store.delete('intentos:e:fantasma@x.com');
+store.set('email:nuevo@correcto.com',{v:'abcdef0123456789'}); store.set('slug:fantasma',{v:'abcdef0123456789'}); // no existe user:abcdef0123456789
+[,j]=await call('POST','/api/admin/invitaciones',{nota:'Huerfano'},A); const invH=j.codigo;
+[s,j]=await call('POST','/api/auth/registro',{codigo:invH,email:'nuevo@correcto.com',clave:'clave-segura-1',negocio:'Fantasma',enlace:'fantasma'});
+ok(s===200,'registrarse con un correo y enlace que quedaron huérfanos funciona (antes decía "ya existe")');
+const uidH=j.cuenta.uid; ok(store.get('email:nuevo@correcto.com').v===uidH&&store.get('slug:fantasma').v===uidH,'los índices ahora apuntan a la cuenta nueva');
+// un correo/enlace de una cuenta REAL sigue ocupado
+[,j]=await call('POST','/api/admin/invitaciones',{nota:'Real'},A); const invR=j.codigo;
+[s,j]=await call('POST','/api/auth/registro',{codigo:invR,email:'NUEVO@correcto.com',clave:'clave-segura-1',negocio:'Otra',enlace:'otra-cosa'}); ok(s===409&&/Ya existe/.test(j.error),'un correo de una cuenta real sigue ocupado (aunque cambien mayúsculas)');
+[s,j]=await call('POST','/api/auth/registro',{codigo:invR,email:'otro-correo@x.com',clave:'clave-segura-1',negocio:'Otra',enlace:'fantasma'}); ok(s===409&&/enlace/.test(j.error),'un enlace de una cuenta real sigue ocupado');
+// índice viejo que apunta a una cuenta con OTRO correo: no da acceso y se considera libre
+store.set('email:viejo@x.com',{v:uidH});
+[s]=await call('POST','/api/auth/login',{email:'viejo@x.com',clave:'clave-segura-1'}); ok(s===401,'un índice viejo (correo que la cuenta ya no usa) no permite entrar');
+[s,j]=await call('POST','/api/auth/registro',{codigo:invR,email:'viejo@x.com',clave:'clave-segura-1',negocio:'Otra',enlace:'otra-cosa'}); ok(s===200,'y ese correo viejo queda libre para registrarse');
+// cuenta a medio borrar a la que le cambian el correo: se rechaza, y al terminar no quedan índices
+[,j]=await call('POST','/api/admin/invitaciones',{nota:'Medio'},A);
+[,j]=await call('POST','/api/auth/registro',{codigo:j.codigo,email:'medio@x.com',clave:'clave-segura-1',negocio:'Medio',enlace:'medio'}); const uidMed=j.cuenta.uid;
+[s,j]=await call('POST',`/api/admin/usuarios/${uidMed}/borrar`,{confirmar:'BORRAR'},A); ok(s===200&&j.pendiente,'primera tanda de borrado (queda a medias)');
+[s]=await call('POST',`/api/admin/usuarios/${uidMed}/correo`,{email:'medio-nuevo@x.com'},A); ok(s===409,'no se puede cambiar el correo de una cuenta que se está borrando');
+store.set('email:medio-nuevo@x.com',{v:uidMed}); const um=JSON.parse(store.get('user:'+uidMed).v); um.email='medio-nuevo@x.com'; store.set('user:'+uidMed,{v:JSON.stringify(um)}); // simula el caso de antes: correo cambiado a mitad del borrado
+vueltas=0; do { [s,j]=await call('POST',`/api/admin/usuarios/${uidMed}/borrar`,{confirmar:'BORRAR'},A); vueltas++; } while(j.pendiente&&vueltas<10);
+ok(s===200&&!j.pendiente&&!store.has('email:medio-nuevo@x.com')&&!store.has('user:'+uidMed)&&!store.has('slug:medio'),'al terminar de borrar no queda ningún índice del correo ni del enlace');
 console.log('operaciones KV totales:',ops);
