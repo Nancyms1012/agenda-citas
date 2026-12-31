@@ -1,20 +1,20 @@
 // KV que se comporta como el real: las listas muestran claves ya borradas durante unos segundos y
 // borrar/escribir la misma clave dos veces en menos de 1 segundo falla (429).
 import { onRequest } from './api.mjs';
-const store=new Map(), ultimaEscritura=new Map(), borradas=new Map();
+const store=new Map(), ultimaEscritura=new Map(), borradas=new Map(), nuevas=new Map(); let ocultarNuevas=false;
 const ESPERA_LISTA=2500, LIMITE_MS=1000;
 const dormir=(ms)=>new Promise(r=>setTimeout(r,ms));
 const toca=(k)=>{ const t=ultimaEscritura.get(k); if(t&&Date.now()-t<LIMITE_MS) throw new Error('KV DELETE failed: 429 Too Many Requests'); ultimaEscritura.set(k,Date.now()); };
 const KV={
   get:async k=>store.has(k)?store.get(k):null,
-  put:async(k,v)=>{ toca(k); store.set(k,v); borradas.delete(k); },
+  put:async(k,v)=>{ toca(k); if(!store.has(k)) nuevas.set(k,Date.now()); store.set(k,v); borradas.delete(k); },
   delete:async k=>{ if(!store.has(k)) return; toca(k); store.delete(k); borradas.set(k,Date.now()); }, // borrar algo que no existe no hace nada
-  list:async({prefix,limit=1000})=>{ const ks=new Set([...store.keys()].filter(k=>k.startsWith(prefix)));
+  list:async({prefix,limit=1000})=>{ const ks=new Set([...store.keys()].filter(k=>k.startsWith(prefix)&&!(ocultarNuevas&&nuevas.has(k)&&Date.now()-nuevas.get(k)<ESPERA_LISTA)));
     for(const [k,t] of borradas) if(k.startsWith(prefix)&&Date.now()-t<ESPERA_LISTA) ks.add(k); // lista desactualizada
     const arr=[...ks].sort(); return {keys:arr.slice(0,limit).map(name=>({name})),list_complete:arr.length<=limit,cursor:'x'}; }
 };
 const env={AGENDA_KV:KV,CLAVE_EDICION:'admin123'};
-const call=async(m,p,b,h={})=>{if(b)h['content-type']='application/json';const r=await onRequest({request:new Request('https://agenda.test'+p,{method:m,headers:h,body:b?JSON.stringify(b):undefined}),env,params:{path:p.slice(5).split('/')}});return [r.status,await r.json()]};
+const call=async(m,p,b,h={})=>{if(b)h['content-type']='application/json';const url=new URL('https://agenda.test'+p);const r=await onRequest({request:new Request(url,{method:m,headers:h,body:b?JSON.stringify(b):undefined}),env,params:{path:url.pathname.slice(5).split('/').filter(Boolean)}});return [r.status,await r.json()]};
 const A={'x-clave':'admin123'}; const S=(t)=>({authorization:'Bearer '+t});
 const ok=(c,m)=>{console.log(c?'ok':'FALLA',m); if(!c)process.exitCode=1};
 const F='data:image/jpeg;base64,/9j/AAAA';
@@ -52,3 +52,18 @@ store.set('agenda',JSON.stringify({rev:1,config:{},citas:[]})); for(let i=0;i<5;
 await dormir(1100);
 j=await repetir(()=>call('POST','/api/admin/borrar-antes',{confirmar:'BORRAR'},A));
 ok(!j.error&&!j.pendiente&&!store.has('agenda')&&!store.has('respaldo:agenda-antes-de-cuentas'),'borrar datos de antes termina con el KV real simulado');
+
+// 4) un código de invitación recién creado no aparece en la lista de KV (tarda), pero se pide aparte y sí sale
+ocultarNuevas=true; await dormir(1100);
+const [,nuevoInv]=await call('POST','/api/admin/invitaciones',{nota:'Nueva'},A);
+const [,sinPedir]=await call('GET','/api/admin/estado',null,A);
+ok(!sinPedir.invitaciones.some(i=>i.codigo===nuevoInv.codigo),'(el KV realista aún no muestra el código nuevo en la lista, como pasa en producción)');
+const [,pedido]=await call('GET','/api/admin/estado?codigos='+nuevoInv.codigo,null,A);
+ok(pedido.invitaciones.some(i=>i.codigo===nuevoInv.codigo&&i.nota==='Nueva'),'pidiéndolo aparte (?codigos=) el código sí aparece');
+const [,basura]=await call('GET','/api/admin/estado?codigos=ZZZZZZZZ,<script>,AAAA',null,A);
+ok(!basura.invitaciones.some(i=>i.codigo==='ZZZZZZZZ'),'códigos que no existen o con formato raro se ignoran');
+ocultarNuevas=false;
+await dormir(1100);
+await call('DELETE','/api/admin/invitaciones/'+nuevoInv.codigo,null,A);
+const [,trasAnular]=await call('GET','/api/admin/estado?codigos='+nuevoInv.codigo,null,A);
+ok(!trasAnular.invitaciones.some(i=>i.codigo===nuevoInv.codigo),'un código anulado desaparece aunque la lista tarde en actualizarse');

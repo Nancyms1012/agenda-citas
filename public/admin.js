@@ -3,6 +3,9 @@
 const $ = (s) => document.querySelector(s);
 let clave = sessionStorage.getItem('agenda_admin') || ''; // solo mientras la pestaña esté abierta
 let E = null;
+// Códigos creados desde este navegador (se piden aparte porque la lista de KV tarda en mostrar los nuevos)
+let recientes = JSON.parse(localStorage.getItem('agenda_admin_codigos') || '[]');
+function mensajeCodigo(c) { return `Hola, te invito a usar la Agenda de Citas. Entrá a ${location.origin}/ , tocá "Crear cuenta" y usá este código de invitación: ${c}`; }
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toast(msg, mal) {
@@ -34,7 +37,9 @@ $('#a-salir').addEventListener('click', () => { sessionStorage.removeItem('agend
 $('#a-recargar').addEventListener('click', () => cargar().catch((e) => toast(e.message, true)));
 
 async function cargar() {
-  E = await api('estado');
+  E = await api('estado' + (recientes.length ? '?codigos=' + encodeURIComponent(recientes.join(',')) : ''));
+  // dejar de recordar los que ya se usaron o se anularon (el servidor ya no los devuelve)
+  recientes = recientes.filter((c) => E.invitaciones.some((i) => i.codigo === c)); localStorage.setItem('agenda_admin_codigos', JSON.stringify(recientes));
   $('#a-login').classList.add('oculto'); $('#a-app').classList.remove('oculto'); $('#a-tabs').classList.remove('oculto');
   pintar();
 }
@@ -104,12 +109,20 @@ function pintar() {
 }
 
 $('#inv-crear').addEventListener('click', async () => {
-  try { const j = await api('invitaciones', { method: 'POST', body: { nota: $('#inv-nota').value } }); $('#inv-nota').value = ''; await cargar(); toast('Código ' + j.codigo + ' creado'); }
+  try {
+    const j = await api('invitaciones', { method: 'POST', body: { nota: $('#inv-nota').value } });
+    $('#inv-nota').value = '';
+    recientes = [j.codigo, ...recientes.filter((c) => c !== j.codigo)].slice(0, 20); localStorage.setItem('agenda_admin_codigos', JSON.stringify(recientes));
+    // se muestra de inmediato, sin esperar a la lista
+    $('#inv-nuevo-codigo').textContent = j.codigo; $('#inv-nuevo').dataset.codigo = j.codigo; $('#inv-nuevo').classList.remove('oculto');
+    await cargar();
+  }
   catch (e) { toast(e.message, true); }
 });
+$('#inv-nuevo-copiar').addEventListener('click', () => copiar(mensajeCodigo($('#inv-nuevo').dataset.codigo)));
 $('#inv-lista').addEventListener('click', async (e) => {
   const c = e.target.closest('[data-copiar]'), x = e.target.closest('[data-anular]');
-  if (c) copiar(`Hola, te invito a usar la Agenda de Citas. Entrá a ${location.origin}/ , tocá "Crear cuenta" y usá este código de invitación: ${c.dataset.copiar}`);
+  if (c) copiar(mensajeCodigo(c.dataset.copiar));
   if (x && confirm('¿Anular este código?')) { try { await api('invitaciones/' + x.dataset.anular, { method: 'DELETE' }); await cargar(); } catch (err) { toast(err.message, true); } }
 });
 $('#u-lista').addEventListener('click', async (e) => {

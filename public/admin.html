@@ -34,6 +34,7 @@
       <div class="tarjeta">
         <h2>Cuentas</h2>
         <div id="u-lista"></div>
+        <p class="nota">Una cuenta recién creada puede tardar hasta un minuto en aparecer. Tocá "Actualizar" abajo.</p>
       </div>
     </section>
 
@@ -45,6 +46,12 @@
         <div class="fila">
           <input type="text" id="inv-nota" placeholder="Para quién (ej: Laura, pestañas)" maxlength="80" style="flex:1">
           <button class="btn chico" id="inv-crear">Crear código</button>
+        </div>
+        <div id="inv-nuevo" class="ubic-actual oculto" style="margin-top:.8rem">
+          <div><strong>✅ Código creado:</strong></div>
+          <div id="inv-nuevo-codigo" style="font-family:monospace;font-size:1.6rem;font-weight:700;letter-spacing:.1em"></div>
+          <div class="fila"><button class="btn chico" id="inv-nuevo-copiar">Copiar mensaje para WhatsApp</button></div>
+          <p class="nota">Mandáselo a la persona. Sirve para crear una sola cuenta.</p>
         </div>
         <div id="inv-lista" style="margin-top:.6rem"></div>
       </div>
@@ -82,6 +89,6 @@
   </div>
 </main>
 <script src="ver-clave.js?v=1"></script>
-<script src="admin.js?v=8"></script>
+<script src="admin.js?v=9"></script>
 </body>
 </html>

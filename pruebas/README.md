@@ -18,3 +18,4 @@ Necesita `jsdom` (`npm install jsdom@24` en una carpeta temporal; no se instala 
 `cuentas.mjs` ahora tiene 92 pruebas.
 
 `kv-real.mjs`: KV que imita los límites reales (1 escritura/s por clave, listas desactualizadas). Tarda ~1,5 min. `correo-dom.mjs`: cambiar correo y borrar cuenta en pantalla. `cuentas.mjs`: 109 pruebas.
+`invitacion-dom.mjs`: el código de invitación recién creado se ve al instante aunque la lista de KV tarde.

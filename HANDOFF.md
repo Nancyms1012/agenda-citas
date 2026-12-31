@@ -29,7 +29,7 @@ pruebas/cuentas.mjs        109 pruebas · pruebas/kv-real.mjs (KV con límites r
 COSTOS.md                  cálculo de costos
 ```
 
-Versiones de caché actuales: `styles.css?v=18`, `app.js?v=21`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=8`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
+Versiones de caché actuales: `styles.css?v=18`, `app.js?v=21`, `c.js?v=7`, `s.js?v=4`, `banner.js?v=6`, `admin.js?v=9`, `ver-clave.js?v=1`, `modo.js?v=2`. **Subirlas en cada cambio**.
 
 ## 3. Configuración de Cloudflare
 
@@ -105,7 +105,7 @@ Igual que antes de las cuentas: calendario Día/Semana/Mes con página temporal 
 
 ## 6b-0. Límites del KV real (importante al tocar la API)
 
-El KV de Cloudflare NO se comporta como un Map: (1) **solo admite 1 escritura por segundo por clave** (borrar o escribir la misma clave dos veces en menos de 1 s da 429); (2) **las listas y lecturas pueden mostrar claves ya borradas hasta ~1 minuto**. Por eso: `escribirConReintento()` (guardar la agenda espera y reintenta), `borrarClaves()` (un error en una clave no frena las demás), no escribir y borrar la misma clave en una llamada, los contadores de intentos (`fallo()`) ignoran el 429, y los clientes hacen **pausa de 1,5 s entre tandas** de borrado/migración (máx. 60). La prueba `pruebas/kv-real.mjs` simula estos dos comportamientos (tarda ~1,5 min); `cuentas.mjs` usa un KV ideal que NO los detecta. Todo cambio que escriba o borre claves en bucle debe pasar `kv-real.mjs`.
+El KV de Cloudflare NO se comporta como un Map: (1) **solo admite 1 escritura por segundo por clave** (borrar o escribir la misma clave dos veces en menos de 1 s da 429); (2) **las listas y lecturas pueden mostrar claves ya borradas hasta ~1 minuto**. Por eso: `escribirConReintento()` (guardar la agenda espera y reintenta), `borrarClaves()` (un error en una clave no frena las demás), no escribir y borrar la misma clave en una llamada, los contadores de intentos (`fallo()`) ignoran el 429, y los clientes hacen **pausa de 1,5 s entre tandas** de borrado/migración (máx. 60). (3) **las listas tardan hasta ~1 minuto en mostrar claves NUEVAS**: lo que se acaba de crear no sale en `list()`. Casos ya cubiertos: los códigos de invitación recién creados se muestran al instante y se piden aparte con `GET /api/admin/estado?codigos=A,B` (se leen con `get`, que es inmediato; el navegador los recuerda en `localStorage 'agenda_admin_codigos'`). Casos NO cubiertos (aceptados): una cuenta, solicitud o foto nueva puede tardar hasta un minuto en verse en su lista; hay botón/nota para actualizar. Regla: **lo que el usuario acaba de crear debe mostrarse desde la respuesta del servidor, no volviendo a listar**. La prueba `pruebas/kv-real.mjs` simula estos dos comportamientos (tarda ~1,5 min); `cuentas.mjs` usa un KV ideal que NO los detecta. Todo cambio que escriba o borre claves en bucle debe pasar `kv-real.mjs`.
 
 ## 6b. Borrar datos de prueba
 

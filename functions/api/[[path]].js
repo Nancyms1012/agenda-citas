@@ -959,6 +959,14 @@ async function rutaAdmin(request, env, partes, origen) {
       const raw = await KV.get(k);
       if (raw) invitaciones.push(Object.assign({ codigo: k.slice(4) }, JSON.parse(raw)));
     }
+    // Las listas de KV tardan hasta ~1 minuto en mostrar claves NUEVAS: los códigos que la página acaba de crear
+    // se piden aparte (?codigos=A,B) y se leen directo, que sí es inmediato.
+    const pedidos = (new URL(request.url).searchParams.get('codigos') || '').split(',').map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z0-9]{6,12}$/.test(x)).slice(0, 20);
+    for (const c of pedidos) {
+      if (invitaciones.some((i) => i.codigo === c)) continue;
+      const raw = await KV.get('inv:' + c);
+      if (raw) invitaciones.push(Object.assign({ codigo: c }, JSON.parse(raw)));
+    }
     const viejo = await leerDoc(almacen(env, ''));
     return J({
       usuarios: usuarios.sort((x, y) => x.creado - y.creado),
