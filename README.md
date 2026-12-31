@@ -1,72 +1,61 @@
 # Agenda de Citas
 
-App para agendar citas de personas que brindan servicios (uñas, pestañas, pelo, etc.). Varias profesionales, **cada una con su cuenta y sus datos separados**. Las cuentas se crean con un **código de invitación** que da la administradora en `/admin.html`. Interfaz en español.
+App web para agendar citas de personas que brindan servicios (uñas, pestañas, pelo, cejas…). Varias profesionales, **cada una con su cuenta y sus datos separados**. Las cuentas se crean con un **código de invitación** que da la administradora en `/admin.html`. Interfaz en español.
 
-Detalle técnico en `HANDOFF.md`; costos en `COSTOS.md`.
+| Documento | Para quién |
+|---|---|
+| [`GUIA_USUARIOS.md`](GUIA_USUARIOS.md) (y `/ayuda.html` dentro de la app) | las profesionales que usan la agenda |
+| [`HANDOFF.md`](HANDOFF.md) | quien continúe el desarrollo: arquitectura, datos, API, reglas, estado y pendientes |
+| [`COSTOS.md`](COSTOS.md) | costos estimados de Cloudflare y Resend |
+| [`.kiro/steering/agenda-citas.md`](.kiro/steering/agenda-citas.md) | contexto y preferencias para trabajar con el asistente |
+| [`pruebas/README.md`](pruebas/README.md) | cómo correr las pruebas |
 
 ## Qué hace
 
 **Panel de cada profesional** (`/`, con correo y contraseña)
-- Calendario mensual con el número de citas por día, días sin atención en gris y marca 📷 cuando una clienta subió fotos nuevas.
-- Citas: nombre, teléfono, domicilio (opcional, con enlace a Google Maps), servicio, fecha, hora, duración, precio, notas y estado (pendiente, realizada, cancelada). Avisa si dos citas se traslapan o si caen fuera del horario.
-- Servicios editables (nombre, precio en ₡, minutos).
-- Horario configurable por día (abierto/cerrado, apertura y cierre) e intervalo entre horas (15, 30 o 60 min).
-- Botón de WhatsApp con mensaje listo (plantilla editable) que incluye el enlace para subir fotos.
-- Recordatorios por correo: resumen del día 1 hora antes de la primera cita y resumen de la semana los lunes (configurable en Ajustes; requiere RESEND_API_KEY).
-- Respaldo en JSON (citas, servicios y ajustes; sin fotos).
-- Check "A domicilio": muestra el campo de dirección y habilita en el enlace de la clienta la sección para enviar su ubicación.
-- Sincronizar calendario (Ajustes): enlace de suscripción secreto `/api/feed/<token>.ics` para iPhone, Google Calendar u Outlook. Se regenera desde Ajustes si se filtra. Incluye citas desde 60 días atrás, sin canceladas.
+- Calendario Día / Semana / Mes, con citas, estados, aviso de traslape y de fuera de horario, y servicio a domicilio.
+- Solicitudes de las clientas: las agenda con un toque (datos, fotos y ubicación pasan a la cita).
+- Servicios, horario por día, banner y colores propios, modo claro/oscuro, WhatsApp con mensaje editable.
+- Recordatorios por correo (resumen del día antes de la primera cita y resumen de la semana los lunes).
+- Calendario sincronizable (iPhone, Google, Outlook), respaldo en JSON, web app para el celular.
 
-**Página para pedir cita** (`/<enlace>` de cada profesional, pública)
-- Banner personalizable (nombre de quien atiende, descripción, teléfono, Instagram, zona, color y foto).
-- La clienta propone hasta 3 fechas y horas; solo ve horas libres. La solicitud aparece en la pestaña Solicitudes, donde se agenda con un toque.
-- También puede mandar fotos de referencia (máx 5) y, si es a domicilio, dirección y ubicación (GPS, Waze o Maps). Al agendar, todo pasa a la cita.
-- Colores de la página configurables en Ajustes (banner, fondo, recuadros, letras y botones).
+**Página para pedir cita** (`/<enlace>` de cada profesional): la clienta propone hasta 3 fechas y horas (solo ve horas libres), manda fotos de referencia y, si es a domicilio, su dirección y ubicación.
 
-**Web app**: en iPhone, abrir el panel en Safari > Compartir > Agregar a pantalla de inicio.
+**Página de cada cita** (`/c.html?t=<token>`): la clienta ve su cita, sube fotos, manda su ubicación y la agrega a su calendario. Nunca ve datos de otras clientas.
 
-**Página de la clienta** (`/c.html?t=<token>`)
-- Cada cita tiene un enlace único e imposible de adivinar (24 caracteres hexadecimales).
-- La clienta ve su servicio, fecha y hora, y sube hasta 8 fotos de diseños con un comentario. Las fotos se reducen en el celular (1280 px, JPEG) antes de enviarse.
-- Si la cita es a domicilio, envía su ubicación: GPS del celular o enlace de Waze / Google Maps (solo se aceptan esos dominios), más señas.
-- "Agregar a mi calendario": Google Calendar o archivo .ics (`/api/cita/<token>/ics`, con recordatorio 1 hora antes).
-- No ve el teléfono ni datos de otras clientas.
+**Administración** (`/admin.html`, clave de administradora): crear códigos de invitación, ver/suspender/borrar cuentas, cambiar correos, generar enlaces de contraseña nueva.
 
-## Estructura
+Por defecto la app **no tiene color** (grises): cada persona elige los suyos.
+
+## Cómo está armada
+
+Cloudflare Worker con archivos estáticos (`public/`) y una API (`functions/api/[[path]].js`) sobre Workers KV. Un cron cada 10 minutos manda los recordatorios con Resend. Cada `git push` a `main` redespliega solo.
 
 ```
-public/                    sitio estático (assets del Worker)
-  index.html, app.js       panel de la prestadora
-  c.html, c.js             página de la clienta
-  styles.css, _headers
-functions/api/[[path]].js  lógica de la API (usa Workers KV)
-worker.js                  entrada del Worker: enruta /api/* a la lógica
-wrangler.toml              Worker + assets + binding AGENDA_KV
+wrangler.toml   Worker + assets + KV AGENDA_KV + cron
+worker.js       enrutador (API, enlaces cortos, cron)
+public/         panel, administración, páginas públicas, guía
+functions/api/  toda la lógica del servidor
+pruebas/        suites de pruebas
+tools/          generador de la guía (ayuda.html)
 ```
 
-Datos en KV: `agenda` (config + citas, con campo `rev` para evitar sobrescrituras entre dispositivos) y `foto:<token>:<id>` (una entrada por foto).
+## Configuración en Cloudflare
 
-## Despliegue (Cloudflare Worker con assets, conectado a GitHub)
+Settings > Variables and Secrets (tipo **Secret**):
+- `CLAVE_EDICION`: clave de la administradora (entra a `/admin.html`). Usar una larga.
+- `RESEND_API_KEY`: para los recordatorios y "¿Olvidaste tu contraseña?" (dominio de envío verificado en Resend).
 
-El proyecto se despliega como Worker (igual que Horas Extra). Cada `git push` a `main` redespliega solo con `wrangler deploy`.
+El KV se declara en `wrangler.toml` (no se enlaza a mano en el panel).
 
-- El KV `AGENDA_KV` está declarado en `wrangler.toml` con el ID del namespace (no se enlaza a mano en el panel, porque un despliegue borraría ese enlace).
-- Secreto `CLAVE_EDICION`: panel de Cloudflare > Workers & Pages > `agenda-citas` > Settings > Variables and Secrets > Add (tipo Secret). Es la clave de la prestadora; usar una larga.
-- Tras cambiar archivos de `public/`, subir el número `?v=N` en `index.html` y `c.html`.
+## Seguridad en pocas líneas
 
-## Notas
+- Contraseñas guardadas como hash (PBKDF2); 10 intentos fallidos bloquean 15 minutos.
+- Cada cuenta solo lee sus datos; las páginas públicas nunca muestran teléfonos, direcciones, precios ni datos de otras citas.
+- Los enlaces de cita y de calendario son secretos largos e imposibles de adivinar.
+- Las fotos solo se ven en el panel de su dueña y se borran solas 30 días después de la cita.
+- Todo texto que escriben las clientas se escapa antes de mostrarse.
 
-- Las horas de calendario usan la zona America/Costa_Rica (UTC-6) fija en la API.
+## Pendientes
 
-## Notas de seguridad
-
-- La API privada exige el header `x-clave`; la clave se guarda en el navegador de la prestadora (localStorage) después de iniciar sesión.
-- La API pública solo acepta JPEG hasta ~650 KB por foto, máximo 8 fotos por cita, y solo para citas existentes y no canceladas.
-- Las fotos se muestran solo en el panel protegido. El enlace de la clienta no permite verlas ni borrarlas.
-- No hay límite de intentos de clave: usar una clave larga.
-
-## Pendientes posibles
-
-- Que las clientas reserven solas desde un enlace público.
-- Recordatorios automáticos (hoy el recordatorio es un botón de WhatsApp manual).
-- Borrar fotos de citas viejas automáticamente.
+Ver `HANDOFF.md`, sección 11.

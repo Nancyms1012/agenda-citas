@@ -1,21 +1,26 @@
-# Pruebas de la API
+# Pruebas
 
-`cuentas.mjs` prueba la API completa con un KV simulado (con vencimientos): registro con invitación,
-entrada, bloqueo de intentos, aislamiento entre cuentas, migración de los datos de antes, páginas públicas,
-solicitudes, vencimiento de fotos (30 días después de la cita), recuperar contraseña, suspender y borrar.
+Todas deben pasar antes de subir cambios. Lista completa y comandos en `HANDOFF.md`, sección 10.
 
 ```
-cp "functions/api/[[path]].js" pruebas/api.mjs
-bash -lc 'node pruebas/cuentas.mjs'
+cp "functions/api/[[path]].js" pruebas/api.mjs      # copia local de la API (está en .gitignore)
+bash -lc 'node pruebas/cuentas.mjs'                  # API con KV ideal
+bash -lc 'node pruebas/recordatorios.mjs'            # reloj simulado y Resend de mentira
+bash -lc 'node pruebas/kv-real.mjs'                  # KV con límites reales (~1,5 min)
+bash -lc 'node pruebas/<nombre>-dom.mjs'             # pantallas con jsdom
+python3 tools/generar-ayuda.py --check               # la guía de la app coincide con GUIA_USUARIOS.md
 ```
-Debe imprimir solo líneas `ok`.
 
-`borrado-dom.mjs` prueba con jsdom los botones "Borrar todas las citas y fotos" (Ajustes) y "Borrar datos de antes" (admin).
-Necesita `jsdom` (`npm install jsdom@24` en una carpeta temporal; no se instala en el repo).
-`cuentas.mjs` ahora tiene 90 pruebas.
+| Archivo | Qué prueba |
+|---|---|
+| `cuentas.mjs` (118) | registro con invitación, entrada, bloqueo de intentos, aislamiento entre cuentas, migración, páginas públicas, solicitudes, fotos que vencen, recuperar contraseña, suspender y borrar, cambiar correo, índices huérfanos, colores por defecto en grises |
+| `recordatorios.mjs` (34) | resumen del día y de la semana: horas, repetidos, cuentas apagadas o suspendidas, texto escapado, reintentos, correo de prueba |
+| `kv-real.mjs` | KV que imita los límites reales: 1 escritura por segundo por clave, listas atrasadas, claves nuevas que tardan en listarse. Vaciar, borrar, guardar seguido, códigos de invitación |
+| `neutro-dom.mjs`, `modo-dom.mjs`, `cabecera-dom.mjs` | colores por defecto en grises, modo claro/oscuro/automático, barra superior y acento del panel |
+| `ver-clave-dom.mjs`, `borrado-dom.mjs`, `correo-dom.mjs` | botón Ver/Ocultar contraseña, botones de borrado, cambiar correo y borrar cuenta |
+| `admin-tabs-dom.mjs`, `invitacion-dom.mjs` | pestañas de administración y código de invitación recién creado |
+| `recordatorios-dom.mjs` | tarjeta de recordatorios en Ajustes y correo de prueba |
+| `guia-dom.mjs` | la guía de usuarias coincide con la app (botones, secciones y límites) |
 
-`neutro-dom.mjs`, `modo-dom.mjs`, `cabecera-dom.mjs`, `ver-clave-dom.mjs`, `borrado-dom.mjs` usan jsdom: ejecutar con `node_modules` de jsdom a mano (en el sandbox: enlace simbólico `pruebas/node_modules` hacia una carpeta temporal con `npm install jsdom@24`; está en .gitignore).
-`cuentas.mjs` ahora tiene 92 pruebas.
-
-`kv-real.mjs`: KV que imita los límites reales (1 escritura/s por clave, listas desactualizadas). Tarda ~1,5 min. `correo-dom.mjs`: cambiar correo y borrar cuenta en pantalla. `cuentas.mjs`: 118 pruebas (incluye índices huérfanos).
-`invitacion-dom.mjs`: el código de invitación recién creado se ve al instante aunque la lista de KV tarde.
+**jsdom** no está en el repo: en una carpeta temporal `npm install jsdom@24` y crear el enlace `pruebas/node_modules` hacia ella (también está en `.gitignore`).
+`cuentas.mjs` usa un KV ideal que **no** detecta los límites reales de Cloudflare; para eso existe `kv-real.mjs`.

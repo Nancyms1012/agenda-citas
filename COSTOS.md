@@ -37,3 +37,9 @@ Notas:
 - Si el espacio llega a costar, se pueden pasar las fotos a **Cloudflare R2** ($0,0185 por GB al mes y 10 GB gratis): con 50 profesionales las fotos costarían centavos. Requiere crear un bucket R2 y cambiar la API.
 - Conviene poner una **alerta de gasto** en Cloudflare (Billing > Notifications) para enterarse si algo se dispara.
 - Dominio propio (opcional): unos $10 al año.
+
+## Recordatorios por correo y cron (agregado después)
+
+- **Cron cada 10 minutos**: unas 145 vueltas al día. Cada vuelta hace 1 listado de cuentas y 2 lecturas por cuenta (la cuenta y su agenda). Con 50 cuentas son unas 15.000 operaciones al día (~440.000 al mes), muy por debajo de los 10 millones de lecturas y 1 millón de listados que incluye el plan de $5. No cuesta extra.
+- **Correos (Resend, plan gratis: 100 por día y 3.000 al mes)**: una profesional manda unos 30 al mes (un resumen por día de atención más 4 de lunes). Con 50 profesionales son ~1.500 al mes: alcanza. **Ojo con los lunes**: ese día se juntan el resumen semanal y el diario de todas, así que con más de ~50 cuentas activas se podrían pasar de 100 correos en un día; en ese caso hay que pasar a Resend Pro ($20 al mes, sin límite diario).
+- Resend también se usa para "¿Olvidaste tu contraseña?" (pocos correos).
